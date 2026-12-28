@@ -1,0 +1,15 @@
+# 本地构建产物 / 源码树 —— 不上传
+/openwrt/
+/tools/
+/dl/
+/bin/
+/.build-logs/
+/.alma-snapshots/
+
+# 局部临时文件
+*.bak
+*.orig
+*.rej
+*.log
+!docs/*.md
+.DS_Store

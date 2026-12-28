@@ -1,0 +1,10 @@
+# OpenWrt v25.12.7 x86/64 官方 feeds 固定 commit 版本
+# 来源：https://downloads.openwrt.org/releases/25.12.7/targets/x86/64/feeds.buildinfo
+# 用途：保证 kmod 元数据（.packageinfo → .config.override → 内核 .config.set）
+#       与官方构建一致，从而 vermagic 一致（4ccadfe0a10b67abfe7925d582844108）
+# 改这里 = 换 feeds commit = 大概率 vermagic 漂移，别随便动
+src-git packages https://git.openwrt.org/feed/packages.git^68f46d5b72031fee03fb43cce1ec09899c4e7dc2
+src-git luci https://git.openwrt.org/project/luci.git^4574ce50db23612dffab7edd4ea2c3ac4bdc72c6
+src-git routing https://git.openwrt.org/feed/routing.git^bfe1c696846e6c5bf69df97d155f639879cf9729
+src-git telephony https://git.openwrt.org/feed/telephony.git^c58ec5a6703966dcccb53d0919698c8aba3a9ef5
+src-git video https://github.com/openwrt/video.git^094bf58da6682f895255a35a84349a79dab4bf95
