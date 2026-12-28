@@ -11,18 +11,20 @@
 ├── .github/workflows/
 │   └── build-x86-64.yml            # x86_64 的构建流程
 ├── sources/
-│   └── x86-64/                     # 一个架构一个目录
-│       ├── .config                 #   构建配置
-│       ├── feeds.conf.default      #   feeds 列表（固定 commit）
-│       ├── diy-part1.sh            #   feeds update 之前
-│       └── diy-part2.sh            #   feeds update 之后
+│   ├── x86-64/                     # 一个架构一个目录
+│   │   ├── config-kmod-compat.conf #   构建配置
+│   │   ├── feeds-official-pin.conf #   feeds 列表（固定 commit）
+│   │   ├── diy-part1-feeds.sh      #   feeds update 之前
+│   │   └── diy-part2-base.sh       #   feeds update 之后
+│   ├── x86-64-lite/                # 同架构可并存另一套（示例）
+│   │   └── config-lite.conf ...
 ├── docs/                           # 调研文档
 ├── .gitignore
 ├── LICENSE                         # MITNC-1.0
 └── README.md
 ```
 
-**新增一个架构** = 建 `sources/<arch>/`（四个文件照抄 x86-64 改） + 复制 `.github/workflows/build-x86-64.yml` 改 `TARGET_DIR` / `TARGET_ID` / `ARTIFACT_NAME` 等 env。
+**新增一个架构 / 多套配置** = 建 `sources/<名字>/` 放一套文件（文件名按用途区分，比如 `config-kmod-compat.conf` / `config-lite.conf`，`diy-part2-base.sh` / `diy-part2-nikki.sh`） + 复制 `.github/workflows/build-x86-64.yml` 改 `TARGET_DIR` / `FEEDS_CONF` / `CONFIG_FILE` / `DIY_P1_SH` / `DIY_P2_SH` / `ARTIFACT_NAME` 等 env。同一个 `sources/` 目录里多套 config + 多个 diy 脚本可以自由组合出多套构建。
 
 本地构建产物 / 源码树（`openwrt/`、`dl/`、`bin/`、`tools/`、`.build-logs/`）经 `.gitignore` 排除，不提交。
 
@@ -32,10 +34,10 @@
 
 | 文件 | 作用 |
 | --- | --- |
-| `sources/x86-64/.config` | OpenWrt 构建配置（官方 x86/64 基线 + 对齐项 + 自定义包） |
-| `sources/x86-64/diy-part1.sh` | feeds update **之前**执行（当前不改 feeds） |
-| `sources/x86-64/diy-part2.sh` | feeds update **之后**：改默认 IP / 时区 / 主题 / 诊断目标 / 软件源镜像 / rc.local / 克隆主题包 |
-| `sources/x86-64/feeds.conf.default` | 固定到 v25.12.7 官方 commit 的 feeds 列表 |
+| `sources/x86-64/config-kmod-compat.conf` | OpenWrt 构建配置（官方 x86/64 基线 + 对齐项 + 自定义包） |
+| `sources/x86-64/diy-part1-feeds.sh` | feeds update **之前**执行（当前不改 feeds） |
+| `sources/x86-64/diy-part2-base.sh` | feeds update **之后**：改默认 IP / 时区 / 主题 / 诊断目标 / 软件源镜像 / rc.local / 克隆主题包 |
+| `sources/x86-64/feeds-official-pin.conf` | 固定到 v25.12.7 官方 commit 的 feeds 列表 |
 
 ### 与官方 kmod 兼容的关键
 
@@ -73,7 +75,7 @@ grep '=[ym]' $(LINUX_DIR)/.config.set | LC_ALL=C sort | md5sum > $(LINUX_DIR)/.v
 2. Actions → **Build x86-64** → `Run workflow`
 3. 完成后在该 run 的 Artifacts 里下载 `openwrt-x86-64`
 
-流程：checkout → 释放磁盘 → 装依赖 → clone `openwrt` `v25.12.7` → 覆盖 `feeds.conf.default` → `feeds update -a` / `install -a` → 覆盖 `.config` + 跑 `diy-part2.sh` → `defconfig` → `download` → `make -j$(nproc)` → 上传 `bin/targets/x86/64/`。
+流程：checkout → 释放磁盘 → 装依赖 → clone `openwrt` `v25.12.7` → 覆盖 feeds → `feeds update -a` / `install -a` → 覆盖 `.config` + 跑 `diy-part2` → `defconfig` → `download` → `make -j$(nproc)` → 上传 `bin/targets/x86/64/`。
 
 > 首次编译约 1 小时，`ALL_KMODS` 会编译全部内核模块。
 
@@ -81,9 +83,9 @@ grep '=[ym]' $(LINUX_DIR)/.config.set | LC_ALL=C sort | md5sum > $(LINUX_DIR)/.v
 
 ```bash
 git clone https://github.com/openwrt/openwrt && cd openwrt && git checkout v25.12.7
-# 把 sources/x86-64/ 下的 feeds.conf.default / .config 拷进 openwrt/，依次执行：
+# 把 sources/x86-64/ 下的 feeds-official-pin.conf / config-kmod-compat.conf 拷进 openwrt/，依次执行：
 ./scripts/feeds update -a && ./scripts/feeds install -a
-bash <仓库>/sources/x86-64/diy-part2.sh
+bash <仓库>/sources/x86-64/diy-part2-base.sh
 make defconfig
 make download -j8
 make -j$(nproc)

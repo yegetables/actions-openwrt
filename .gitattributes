@@ -1,0 +1,13 @@
+# 统一文本换行 + 让中文文件名/内容在各平台一致
+* text=auto eol=lf
+
+# shell 脚本必须是 LF
+*.sh text eol=lf
+
+# Windows 批处理 / 二进制不做文本转换
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.png binary
+*.jpg binary
+*.gz binary
+*.zst binary

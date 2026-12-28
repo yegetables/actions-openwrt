@@ -13,11 +13,11 @@ env:
   TARGET_ID: x86/64
   REPO_URL: https://github.com/openwrt/openwrt
   REPO_BRANCH: v25.12.7
-  FEEDS_CONF: sources/x86-64/feeds.conf.default
-  CONFIG_FILE: sources/x86-64/.config
+  FEEDS_CONF: sources/x86-64/feeds-official-pin.conf
+  CONFIG_FILE: sources/x86-64/config-kmod-compat.conf
   OP_FILE: sources/x86-64/files
-  DIY_P1_SH: sources/x86-64/diy-part1.sh
-  DIY_P2_SH: sources/x86-64/diy-part2.sh
+  DIY_P1_SH: sources/x86-64/diy-part1-feeds.sh
+  DIY_P2_SH: sources/x86-64/diy-part2-base.sh
   ARTIFACT_NAME: openwrt-x86-64
   TZ: Asia/Shanghai
 
@@ -68,7 +68,7 @@ jobs:
       uses: actions/cache@v4
       with:
         path: openwrt/dl
-        key: openwrt-dl-${{ hashFiles('sources/x86-64/.config') }}
+        key: openwrt-dl-${{ hashFiles("sources/x86-64/config-kmod-compat.conf") }}
         restore-keys: |
           openwrt-dl-
 

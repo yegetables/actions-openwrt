@@ -1,14 +1,16 @@
 #!/bin/bash
 #
 # https://github.com/P3TERX/Actions-OpenWrt
-# File name: diy-part2.sh
-# Description: OpenWrt DIY script part 2 (After Update feeds)
+# File name: diy-part2-base.sh
+# Description: OpenWrt DIY script part 2 (After Update feeds) — x86-64 base 配置
 #
 # 参考 Action-237 的 diy-part2 写法：改配置 / 加软件 / 处理冲突
 # 可重复执行：每一步都幂等。
 set -e
 
 SCRIPT_DIR=$(cd "$(dirname "$0")" && pwd)
+# 本地单独跑脚本时（openwrt/.config 还没拷进来）的兜底配置（workflow 会自己先 cp .config）
+FALLBACK_CONFIG="${FALLBACK_CONFIG:-$SCRIPT_DIR/config-kmod-compat.conf}"
 
 # ---------- 修改配置 ----------
 # Modify default IP
@@ -98,7 +100,7 @@ clone_pkg https://github.com/jerrykuku/luci-theme-argon.git package/luci-theme-a
 
 # 把要编进固件的包写进 .config（幂等：有就改 y，没有就追加）
 # 本地单独跑 diy-part2 时 .config 可能还没拷进来，先补上
-[ -f .config ] || cp "$SCRIPT_DIR/.config" .config
+[ -f .config ] || cp "$FALLBACK_CONFIG" .config
 
 set_pkg() {
 	local pkg="$1"
