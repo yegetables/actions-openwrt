@@ -10,7 +10,7 @@
 .
 ├── .github/workflows/
 │   └── build-x86-64.yml            # x86_64 的构建流程
-├── targets/
+├── sources/
 │   └── x86-64/                     # 一个架构一个目录
 │       ├── .config                 #   构建配置
 │       ├── feeds.conf.default      #   feeds 列表（固定 commit）
@@ -22,20 +22,20 @@
 └── README.md
 ```
 
-**新增一个架构** = 建 `targets/<arch>/`（四个文件照抄 x86-64 改） + 复制 `.github/workflows/build-x86-64.yml` 改 `TARGET_DIR` / `TARGET_ID` / `ARTIFACT_NAME` 等 env。
+**新增一个架构** = 建 `sources/<arch>/`（四个文件照抄 x86-64 改） + 复制 `.github/workflows/build-x86-64.yml` 改 `TARGET_DIR` / `TARGET_ID` / `ARTIFACT_NAME` 等 env。
 
 本地构建产物 / 源码树（`openwrt/`、`dl/`、`bin/`、`tools/`、`.build-logs/`）经 `.gitignore` 排除，不提交。
 
-## targets/x86-64
+## sources/x86-64
 
 基于 OpenWrt 官方 `v25.12.7` 源码构建 x86_64 固件：**与官方 release 保持一致的 kernel vermagic**，因此可以直接安装官方仓库的 `kmod-*` 内核模块。
 
 | 文件 | 作用 |
 | --- | --- |
-| `targets/x86-64/.config` | OpenWrt 构建配置（官方 x86/64 基线 + 对齐项 + 自定义包） |
-| `targets/x86-64/diy-part1.sh` | feeds update **之前**执行（当前不改 feeds） |
-| `targets/x86-64/diy-part2.sh` | feeds update **之后**：改默认 IP / 时区 / 主题 / 诊断目标 / 软件源镜像 / rc.local / 克隆主题包 |
-| `targets/x86-64/feeds.conf.default` | 固定到 v25.12.7 官方 commit 的 feeds 列表 |
+| `sources/x86-64/.config` | OpenWrt 构建配置（官方 x86/64 基线 + 对齐项 + 自定义包） |
+| `sources/x86-64/diy-part1.sh` | feeds update **之前**执行（当前不改 feeds） |
+| `sources/x86-64/diy-part2.sh` | feeds update **之后**：改默认 IP / 时区 / 主题 / 诊断目标 / 软件源镜像 / rc.local / 克隆主题包 |
+| `sources/x86-64/feeds.conf.default` | 固定到 v25.12.7 官方 commit 的 feeds 列表 |
 
 ### 与官方 kmod 兼容的关键
 
@@ -81,9 +81,9 @@ grep '=[ym]' $(LINUX_DIR)/.config.set | LC_ALL=C sort | md5sum > $(LINUX_DIR)/.v
 
 ```bash
 git clone https://github.com/openwrt/openwrt && cd openwrt && git checkout v25.12.7
-# 把 targets/x86-64/ 下的 feeds.conf.default / .config 拷进 openwrt/，依次执行：
+# 把 sources/x86-64/ 下的 feeds.conf.default / .config 拷进 openwrt/，依次执行：
 ./scripts/feeds update -a && ./scripts/feeds install -a
-bash <仓库>/targets/x86-64/diy-part2.sh
+bash <仓库>/sources/x86-64/diy-part2.sh
 make defconfig
 make download -j8
 make -j$(nproc)

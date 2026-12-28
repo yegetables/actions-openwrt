@@ -1,6 +1,6 @@
 #
 # OpenWrt x86_64 固件编译（参考 P3TERX/Actions-OpenWrt 模板）
-# 配置与脚本在 targets/x86-64/ 下，本地也能照着执行。
+# 配置与脚本在 sources/x86-64/ 下，本地也能照着执行。
 #
 name: Build x86-64
 
@@ -9,15 +9,15 @@ on:
   repository_dispatch:
 
 env:
-  TARGET_DIR: targets/x86-64
+  TARGET_DIR: sources/x86-64
   TARGET_ID: x86/64
   REPO_URL: https://github.com/openwrt/openwrt
   REPO_BRANCH: v25.12.7
-  FEEDS_CONF: targets/x86-64/feeds.conf.default
-  CONFIG_FILE: targets/x86-64/.config
-  OP_FILE: targets/x86-64/files
-  DIY_P1_SH: targets/x86-64/diy-part1.sh
-  DIY_P2_SH: targets/x86-64/diy-part2.sh
+  FEEDS_CONF: sources/x86-64/feeds.conf.default
+  CONFIG_FILE: sources/x86-64/.config
+  OP_FILE: sources/x86-64/files
+  DIY_P1_SH: sources/x86-64/diy-part1.sh
+  DIY_P2_SH: sources/x86-64/diy-part2.sh
   ARTIFACT_NAME: openwrt-x86-64
   TZ: Asia/Shanghai
 
@@ -68,7 +68,7 @@ jobs:
       uses: actions/cache@v4
       with:
         path: openwrt/dl
-        key: openwrt-dl-${{ hashFiles('targets/x86-64/.config') }}
+        key: openwrt-dl-${{ hashFiles('sources/x86-64/.config') }}
         restore-keys: |
           openwrt-dl-
 
