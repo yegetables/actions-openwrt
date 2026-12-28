@@ -1,23 +1,43 @@
-# OpenWrt 25.12.7 x86_64 软路由固件构建
+# OpenWrt 固件构建
 
 [![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](LICENSE)
 
-基于 OpenWrt 官方 `v25.12.7` 源码构建 x86_64 固件：**与官方 release 保持一致的 kernel vermagic**，因此可以直接安装官方仓库的 `kmod-*` 内核模块。
+按**目标架构**分目录的 OpenWrt 源码编译仓库。每个架构一套独立配置 + 脚本 + workflow，互不影响。
 
-## 这个仓库里有什么
+## 目录结构
 
-| 文件 | 作用 |
-| --- | --- |
-| `.config` | OpenWrt 构建配置（官方 x86/64 基线 + 对齐项 + 自定义包） |
-| `diy-part1.sh` | feeds update **之前**执行（本仓库当前不改 feeds） |
-| `diy-part2.sh` | feeds update **之后**执行：改默认 IP / 时区 / 主题 / 诊断目标 / 软件源镜像 / rc.local / 克隆主题包 |
-| `feeds.conf.default` | 固定到 v25.12.7 官方 commit 的 feeds 列表 |
-| `.github/workflows/openwrt-builder.yml` | GitHub Actions 构建流程（workflow_dispatch 手动触发） |
-| `docs/` | 调研文档（GitHub Actions 编译 OpenWrt 通用写法、25.12 apk 第三方源） |
+```
+.
+├── .github/workflows/
+│   └── build-x86-64.yml            # x86_64 的构建流程
+├── targets/
+│   └── x86-64/                     # 一个架构一个目录
+│       ├── .config                 #   构建配置
+│       ├── feeds.conf.default      #   feeds 列表（固定 commit）
+│       ├── diy-part1.sh            #   feeds update 之前
+│       └── diy-part2.sh            #   feeds update 之后
+├── docs/                           # 调研文档
+├── .gitignore
+├── LICENSE                         # MITNC-1.0
+└── README.md
+```
+
+**新增一个架构** = 建 `targets/<arch>/`（四个文件照抄 x86-64 改） + 复制 `.github/workflows/build-x86-64.yml` 改 `TARGET_DIR` / `TARGET_ID` / `ARTIFACT_NAME` 等 env。
 
 本地构建产物 / 源码树（`openwrt/`、`dl/`、`bin/`、`tools/`、`.build-logs/`）经 `.gitignore` 排除，不提交。
 
-## 与官方 kmod 兼容的关键
+## targets/x86-64
+
+基于 OpenWrt 官方 `v25.12.7` 源码构建 x86_64 固件：**与官方 release 保持一致的 kernel vermagic**，因此可以直接安装官方仓库的 `kmod-*` 内核模块。
+
+| 文件 | 作用 |
+| --- | --- |
+| `targets/x86-64/.config` | OpenWrt 构建配置（官方 x86/64 基线 + 对齐项 + 自定义包） |
+| `targets/x86-64/diy-part1.sh` | feeds update **之前**执行（当前不改 feeds） |
+| `targets/x86-64/diy-part2.sh` | feeds update **之后**：改默认 IP / 时区 / 主题 / 诊断目标 / 软件源镜像 / rc.local / 克隆主题包 |
+| `targets/x86-64/feeds.conf.default` | 固定到 v25.12.7 官方 commit 的 feeds 列表 |
+
+### 与官方 kmod 兼容的关键
 
 openwrt 的 `kernel` 包版本形如 `6.12.122~4ccadfe0a10b67abfe7925d582844108-r1`，后半段就是 **vermagic** —— `include/kernel-defaults.mk` 里对内核 `.config.set` 的 `=[ym]` 行排序后取 md5：
 
@@ -37,7 +57,7 @@ grep '=[ym]' $(LINUX_DIR)/.config.set | LC_ALL=C sort | md5sum > $(LINUX_DIR)/.v
 
 验证：构建后 `cat build_dir/target-*/linux-*/linux-*/.vermagic` 应输出 `4ccadfe0a10b67abfe7925d582844108`。
 
-## 固件里的自定义
+### 固件里的自定义
 
 - 默认 LAN IP：`192.168.6.3`
 - 默认时区：`CST-8` / `Asia/Shanghai`
@@ -47,29 +67,34 @@ grep '=[ym]' $(LINUX_DIR)/.config.set | LC_ALL=C sort | md5sum > $(LINUX_DIR)/.v
 - `rc.local` 里预置了两段**注释掉**的开关（`allow-untrusted` 跳过 apk 签名校验、ttyd 免密登录），需要时去掉行首 `#`
 - 中文语言包（`luci-i18n-*` 全部）
 
-## GitHub Actions 构建
+### GitHub Actions 构建
 
 1. 推到 GitHub 仓库
-2. Actions → **OpenWrt Builder** → `Run workflow`
+2. Actions → **Build x86-64** → `Run workflow`
 3. 完成后在该 run 的 Artifacts 里下载 `openwrt-x86-64`
 
 流程：checkout → 释放磁盘 → 装依赖 → clone `openwrt` `v25.12.7` → 覆盖 `feeds.conf.default` → `feeds update -a` / `install -a` → 覆盖 `.config` + 跑 `diy-part2.sh` → `defconfig` → `download` → `make -j$(nproc)` → 上传 `bin/targets/x86/64/`。
 
 > 首次编译约 1 小时，`ALL_KMODS` 会编译全部内核模块。
 
-## 本地构建
+### 本地构建
 
 ```bash
 git clone https://github.com/openwrt/openwrt && cd openwrt && git checkout v25.12.7
-# 把本仓库的 feeds.conf.default / .config 拷进 openwrt/，依次执行：
+# 把 targets/x86-64/ 下的 feeds.conf.default / .config 拷进 openwrt/，依次执行：
 ./scripts/feeds update -a && ./scripts/feeds install -a
-bash diy-part2.sh
+bash <仓库>/targets/x86-64/diy-part2.sh
 make defconfig
 make download -j8
 make -j$(nproc)
 ```
 
 产物在 `openwrt/bin/targets/x86/64/`。
+
+## docs
+
+- `docs/actions-openwrt-通用写法调研.md` — GitHub Actions 编译 OpenWrt 的社区通用写法
+- `docs/openwrt-25.12-apk-第三方源调研.md` — OpenWrt 25.12 的 apk 包格式与第三方源调研
 
 ## 许可
 
