@@ -62,6 +62,23 @@ exit 0
 EOF
 chmod +x package/base-files/files/etc/uci-defaults/98-set-repo-mirror
 
+# 第三方软件源（jihebube apk feed）：首启时把源写进 customfeeds.list，但默认注释掉
+# 用户要用的就自己取消注释（同时取消下面那行公钥下载）；默认配置 = 不启用
+# 不启用公钥下载（注释掉）时，用户需先取消注释、执行 wget 下载公钥，再 apk update
+cat > package/base-files/files/etc/uci-defaults/98-set-custom-feed <<'EOF'
+#!/bin/sh
+[ -f /etc/apk/repositories.d/customfeeds.list ] || exit 0
+grep -q 'jihebube' /etc/apk/repositories.d/customfeeds.list && exit 0
+cat >> /etc/apk/repositories.d/customfeeds.list <<'FEED_EOF'
+
+# 第三方 apk 源（jihebube）—— 去掉下面行首的 # 即启用（同时需要 /etc/apk/keys/jihe-feed.pem）
+# wget -q -O /etc/apk/keys/jihe-feed.pem https://jihebube.github.io/openwrt-apk-feed/keys/jihe-feed.pem
+# https://jihebube.github.io/openwrt-apk-feed/25.12/x86_64/packages.adb
+FEED_EOF
+exit 0
+EOF
+chmod +x package/base-files/files/etc/uci-defaults/98-set-custom-feed
+
 # rc.local：每次开机执行；幂等（用标记注释判断是否已写过，重复跑不会重复加）
 # rc.local 原文结尾有 exit 0 —— 每次写之前先把那行去掉，写完再补回去
 RC=package/base-files/files/etc/rc.local
@@ -76,9 +93,6 @@ cat >> "$RC.new" <<'RCEOF'
 #
 # [apk] 跳过签名校验（第三方源用）—— 去掉下一行行首的 # 即开启
 # [ -f /lib/apk/config ] && cp /lib/apk/config /etc/apk/config; grep -q '^allow-untrusted' /etc/apk/config 2>/dev/null || echo allow-untrusted >> /etc/apk/config
-#
-# [apk] 第三方软件源（jihebube feed：公钥 + customfeeds.list）—— 去掉下一行行首的 # 即开启
-# grep -q jihebube /etc/apk/repositories.d/customfeeds.list 2>/dev/null || { wget -q -O /etc/apk/keys/jihe-feed.pem https://jihebube.github.io/openwrt-apk-feed/keys/jihe-feed.pem && echo 'https://jihebube.github.io/openwrt-apk-feed/25.12/x86_64/packages.adb' >> /etc/apk/repositories.d/customfeeds.list; }
 #
 # [ttyd] 免密登录（-f root，仅装了 ttyd 才生效）—— 去掉下一行行首的 # 即开启
 # [ -x /usr/bin/ttyd ] && sed -i "s|\(option command '/bin/login\)'|\1 -f root'|" /etc/config/ttyd
