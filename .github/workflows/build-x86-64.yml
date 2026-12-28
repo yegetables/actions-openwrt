@@ -1,24 +1,30 @@
 #
 # OpenWrt x86_64 固件编译（参考 P3TERX/Actions-OpenWrt 模板）
 # 配置与脚本在 sources/x86-64/ 下，本地也能照着执行。
+# 手动触发：Actions → Build x86-64 → Run workflow → 选 profile
 #
 name: Build x86-64
 
 on:
   workflow_dispatch:
-  repository_dispatch:
+    inputs:
+      profile:
+        description: '构建配置（决定用哪套 config / diy 脚本）'
+        required: true
+        default: kmod-compat
+        type: choice
+        options:
+          - kmod-compat
 
 env:
   TARGET_DIR: sources/x86-64
   TARGET_ID: x86/64
   REPO_URL: https://github.com/openwrt/openwrt
   REPO_BRANCH: v25.12.7
+  # 与 profile 无关、所有 x86-64 变体共用的文件
   FEEDS_CONF: sources/x86-64/feeds-official-pin.conf
-  CONFIG_FILE: sources/x86-64/config-kmod-compat.conf
   OP_FILE: sources/x86-64/files
   DIY_P1_SH: sources/x86-64/diy-part1-feeds.sh
-  DIY_P2_SH: sources/x86-64/diy-part2-base.sh
-  ARTIFACT_NAME: openwrt-x86-64
   TZ: Asia/Shanghai
 
 jobs:
@@ -28,6 +34,28 @@ jobs:
     steps:
     - name: Checkout
       uses: actions/checkout@main
+
+    # profile -> CONFIG_FILE / DIY_P2_SH / ARTIFACT_NAME + config 指纹
+    # 新增变体：在下面 case 里加一段，并在 inputs.profile.options 里加上同名选项
+    - name: Resolve profile
+      run: |
+        set -e
+        case "${{ inputs.profile }}" in
+          kmod-compat)
+            CFG=sources/x86-64/config-kmod-compat.conf
+            DIY2=sources/x86-64/diy-part2-base.sh
+            ART=openwrt-x86-64-kmod-compat
+            ;;
+          *)
+            echo "unknown profile: ${{ inputs.profile }}"; exit 1
+            ;;
+        esac
+        echo "PROFILE=${{ inputs.profile }}" >> "$GITHUB_ENV"
+        echo "CONFIG_FILE=$CFG" >> "$GITHUB_ENV"
+        echo "DIY_P2_SH=$DIY2" >> "$GITHUB_ENV"
+        echo "ARTIFACT_NAME=$ART" >> "$GITHUB_ENV"
+        echo "CONFIG_HASH=$(sha256sum "$CFG" | cut -c1-12)" >> "$GITHUB_ENV"
+        echo "profile=${{ inputs.profile }}  config=$CFG  diy2=$DIY2  artifact=$ART"
 
     - name: Free disk space
       uses: jlumbroso/free-disk-space@main
@@ -68,9 +96,9 @@ jobs:
       uses: actions/cache@v4
       with:
         path: openwrt/dl
-        key: openwrt-dl-${{ hashFiles("sources/x86-64/config-kmod-compat.conf") }}
+        key: openwrt-dl-${{ env.PROFILE }}-${{ env.CONFIG_HASH }}
         restore-keys: |
-          openwrt-dl-
+          openwrt-dl-${{ env.PROFILE }}-
 
     - name: Load custom feeds
       run: |
