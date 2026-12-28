@@ -77,6 +77,9 @@ cat >> "$RC.new" <<'RCEOF'
 # [apk] 跳过签名校验（第三方源用）—— 去掉下一行行首的 # 即开启
 # [ -f /lib/apk/config ] && cp /lib/apk/config /etc/apk/config; grep -q '^allow-untrusted' /etc/apk/config 2>/dev/null || echo allow-untrusted >> /etc/apk/config
 #
+# [apk] 第三方软件源（jihebube feed：公钥 + customfeeds.list）—— 去掉下一行行首的 # 即开启
+# grep -q jihebube /etc/apk/repositories.d/customfeeds.list 2>/dev/null || { wget -q -O /etc/apk/keys/jihe-feed.pem https://jihebube.github.io/openwrt-apk-feed/keys/jihe-feed.pem && echo 'https://jihebube.github.io/openwrt-apk-feed/25.12/x86_64/packages.adb' >> /etc/apk/repositories.d/customfeeds.list; }
+#
 # [ttyd] 免密登录（-f root，仅装了 ttyd 才生效）—— 去掉下一行行首的 # 即开启
 # [ -x /usr/bin/ttyd ] && sed -i "s|\(option command '/bin/login\)'|\1 -f root'|" /etc/config/ttyd
 #
