@@ -69,7 +69,7 @@ make[2]: *** [package/Makefile:190: package/feeds/packages/net/bind/compile] Err
 （带 120 补丁）重新生成 ltmain.sh。
 **但 `openwrt-25.12` 分支还没这行**，我们的 feeds 又 pin 在 25.12.7 的 commit 上。
 
-→ 在 `sources/x86-64/diy-part2-base.sh` 里做了幂等 sed（feeds update 之后跑）：
+→ 在 `sources/x86-64/v1/diy-part2-base.sh` 里做了幂等 sed（feeds update 之后跑）：
 
 ```bash
 BIND_MK=feeds/packages/net/bind/Makefile
@@ -121,24 +121,8 @@ env 里 `PROFILE=<profile名>` 会覆盖它（`?=` 认为环境变量已定义�
 **教训**：往 workflow/env 写变量名之前，先把名字跟
 `make -p -f /dev/null` 的内置变量、`grep -r '\bNAME\b' include/` 对一遍。
 
-### 2.3 omarchy 的 `systemd-oomd` 会在内存压力大时杀整个 app.slice
-
-编译 LLVM 时内存 PSI 压力到 60%（10s）→ systemd-oomd 把 `app.slice/alma-server.service`
-整个 cgroup（含从该会话起的构建进程）SIGKILL。
-omarchy 的 `low-memory.sh` 已经给了 zram（zstd，整 RAM）+ swappiness=100，
-**不要**按“加 swap 就安全”想——oomd 看的是 PSI 压力，不看 free swap。
-**修**：构建放到 `systemd-run --user --unit=owrt-build --slice=background.slice ...`
-（background.slice 的 `ManagedOOMMemoryPressure=auto`，不是 kill 候选），
-并降并发（`JOBS=4`）；另可 `omarchy system tiny`（无头/低内存档，仅新版本有）。
-
 ### 2.4 `smartdns-ui` 会拖进整条 rust 链
 
 `feeds/packages/net/smartdns/Makefile` 里 `PKG_BUILD_DEPENDS:=PACKAGE_smartdns-ui:rust/host`
 → 从源码编 LLVM + rustc（4000+ 步，本地数小时 / Actions 也 2 小时+）。
 只想要普通 smartdns 就别选 `smartdns-ui`（`smartdns` + `luci-app-smartdns` 本身不依赖 rust）。
-
-### 2.5 本机 omarchy 版本没有 `omarchy system tiny`
-
-`omarchy version` 4.6.3-1（`/usr/share/omarchy/version` 4.0.0.alpha）没有上游 quattro 分支的
-tiny / cloud-headless 功能；`omarchy system` 只有 logout/reboot/firmware/shutdown。
-无头 server 版（Omarchy Server）还只是 plan。

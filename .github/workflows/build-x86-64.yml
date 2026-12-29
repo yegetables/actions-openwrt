@@ -1,6 +1,6 @@
 #
 # OpenWrt x86_64 固件编译（参考 P3TERX/Actions-OpenWrt 模板）
-# 配置与脚本在 sources/x86-64/ 下，本地也能照着执行。
+# 配置与脚本按 profile 分目录放在 sources/x86-64/<profile>/ 下（当前为 v1/），本地也能照着执行。
 # 手动触发：Actions → Build x86-64 → Run workflow → 选 profile
 #
 name: Build x86-64
@@ -28,14 +28,9 @@ permissions:
   actions: write       # 清理旧 run
 
 env:
-  TARGET_DIR: sources/x86-64
   TARGET_ID: x86/64
   REPO_URL: https://github.com/openwrt/openwrt
   REPO_BRANCH: v25.12.7
-  # 与 profile 无关、所有 x86-64 变体共用的文件
-  FEEDS_CONF: sources/x86-64/feeds-official-pin.conf
-  OP_FILE: sources/x86-64/files
-  DIY_P1_SH: sources/x86-64/diy-part1-feeds.sh
   TZ: Asia/Shanghai
 
 jobs:
@@ -53,8 +48,11 @@ jobs:
         set -e
         case "${{ inputs.profile }}" in
           v1)
-            CFG=sources/x86-64/config-v1.conf
-            DIY2=sources/x86-64/diy-part2-base.sh
+            CFG=sources/x86-64/v1/config-v1.conf
+            DIY2=sources/x86-64/v1/diy-part2-base.sh
+            FEEDS_CONF=sources/x86-64/v1/feeds-official-pin.conf
+            OP_FILE=sources/x86-64/v1/files
+            DIY_P1_SH=sources/x86-64/v1/diy-part1-feeds.sh
             ;;
           *)
             echo "unknown profile: ${{ inputs.profile }}"; exit 1
@@ -66,7 +64,10 @@ jobs:
         echo "BUILD_PROFILE=${{ inputs.profile }}" >> "$GITHUB_ENV"
         echo "CONFIG_FILE=$CFG" >> "$GITHUB_ENV"
         echo "DIY_P2_SH=$DIY2" >> "$GITHUB_ENV"
-        # 整个 bin/ 一个 artifact（跟其它 Actions-OpenWrt 一样整传），名字带 profile + 短 commit hash
+        echo "FEEDS_CONF=$FEEDS_CONF" >> "$GITHUB_ENV"
+        echo "OP_FILE=$OP_FILE" >> "$GITHUB_ENV"
+        echo "DIY_P1_SH=$DIY_P1_SH" >> "$GITHUB_ENV"
+        # artifact 名称带 profile + 短 commit hash（内容为整理后的固件/包产物）
         echo "ARTIFACT_NAME=openwrt-x86-64-${{ inputs.profile }}-$SHA" >> "$GITHUB_ENV"
         echo "CONFIG_HASH=$(sha256sum "$CFG" | cut -c1-12)" >> "$GITHUB_ENV"
         echo "profile=${{ inputs.profile }}  config=$CFG  diy2=$DIY2  artifact=openwrt-x86-64-${{ inputs.profile }}-$SHA"
@@ -146,7 +147,7 @@ jobs:
           make V=s defconfig || true
           exit 1
         fi
-        make download -j8
+        make download -j8 V=s
         find dl -size -1024c -exec ls -l {} \;
 
     - name: Compile the firmware
@@ -154,7 +155,7 @@ jobs:
       run: |
         cd openwrt
         echo "$(nproc) thread compile"
-        make -j$(nproc) || make -j1 || make -j1 V=s
+        make -j$(nproc) V=s || make -j1 V=s
         echo "status=success" >> $GITHUB_OUTPUT
 
     # 失败时停住现场：开了 ssh 输入时，出错后起 tmate 会话等你连进来排查
@@ -164,26 +165,45 @@ jobs:
       uses: P3TERX/ssh2actions@v1.0.0
       timeout-minutes: 60
 
-    # 一个 artifact 传整个 bin/：bin/targets/x86/64（固件）+ bin/packages/x86_64（所有 apk）
-    # 用排除模式直接滤掉不想要的：
-    #   *rootfs*（rootfs.img.gz / rootfs.tar.gz / targz-rootfs.tar.gz，用 combined 就够）
-    #   llvm-bpf-*.tar.zst（BPF 工具链，不是固件，55M）
-    #   kernel.bin（单独的裸内核，固件镜像里已含）
-    #   targets/<target>/packages/（固件内置 kmod 的 apk 集合，52M；bin/packages 里已有另一份）
-    - name: Upload bin directory
+    # 整理产物：按官方仓库布局拆 kmods 并重建索引（参考 openwrt/buildbot）
+    #   targets/x86/64/packages/ 里的 kmod-*.apk -> targets/x86/64/kmods/<LINUX_VERSION>-<LINUX_RELEASE>-<VERMAGIC>/
+    #   targets/x86/64/packages/  剩下的 kernel/base-files 等不动
+    #   重新跑 package/index（buildbot 同款 CONFIG_SIGNED_PACKAGES=），再对 kmods 目录单独建索引
+    - name: Package output
+      id: package_output
+      if: steps.compile.outputs.status == 'success'
+      run: |
+        set -e
+        cd openwrt
+        export TOPDIR=$PWD
+        KVER=$(make --no-print-directory -C target/linux val.LINUX_VERSION val.LINUX_RELEASE val.LINUX_VERMAGIC | paste -sd-)
+        KMDIR="bin/targets/$TARGET_ID/kmods/$KVER"
+        mkdir -p "$KMDIR"
+        mv bin/targets/$TARGET_ID/packages/kmod-*.apk "$KMDIR/"
+        make package/index V=s CONFIG_SIGNED_PACKAGES=
+        make package/index V=s PACKAGE_SUBDIRS="$KMDIR/" CONFIG_SIGNED_PACKAGES=
+
+        OUT=/tmp/release
+        rm -rf "$OUT"; mkdir -p "$OUT"
+        cp bin/targets/$TARGET_ID/openwrt-x86-64-generic-*-combined*.img.gz \
+           bin/targets/$TARGET_ID/openwrt-x86-64-generic.manifest \
+           bin/targets/$TARGET_ID/config.buildinfo bin/targets/$TARGET_ID/feeds.buildinfo \
+           bin/targets/$TARGET_ID/version.buildinfo bin/targets/$TARGET_ID/profiles.json "$OUT/"
+        tar -czf "$OUT/kmods.tar.gz" -C bin "targets/$TARGET_ID/kmods" "targets/$TARGET_ID/packages"
+        tar -czf "$OUT/packages.tar.gz" -C bin packages/x86_64
+        (cd "$OUT" && sha256sum * | grep -v ' sha256sums.txt$' > sha256sums.txt)
+        ls -lh "$OUT"
+
+    # 一个 artifact 传整理后的产物：固件 + buildinfo + 按官方仓库布局的 kmods/packages tar.gz + sha256sums
+    - name: Upload artifacts
       uses: actions/upload-artifact@main
       if: steps.compile.outputs.status == 'success'
       with:
         name: ${{ env.ARTIFACT_NAME }}
-        path: |
-          openwrt/bin/
-          !openwrt/bin/**/*rootfs*
-          !openwrt/bin/**/llvm-bpf-*.tar.zst
-          !openwrt/bin/**/*-kernel.bin
-          !openwrt/bin/targets/${{ env.TARGET_ID }}/packages/**
+        path: /tmp/release/
         if-no-files-found: error
 
-    # tag 触发的成功构建：把精简后的产物挂到该 tag 的 Release
+    # tag 触发的成功构建：把同一套产物挂到该 tag 的 Release
     # （github.com/<repo>/tags 只是 tag 列表、挂不了文件；能挂文件的是 releases/tag/<tag>）
     # 编译没成功不会走到这里（if 用 success + 上一步的 status 双保险）。
     - name: Upload build to tag release
@@ -194,21 +214,13 @@ jobs:
         set -e
         tag="${{ github.ref_name }}"
         prof="${{ inputs.profile }}"
-        asset="openwrt-x86-64-$prof-$tag.tar.gz"
-        # 打包内容跟 upload-artifact 的排除规则一致：
-        # 去掉 *rootfs*、llvm-bpf、*-kernel.bin、targets/<target>/packages/
-        tar -czf "/tmp/$asset" -C openwrt bin \
-          --exclude='*rootfs*' \
-          --exclude='llvm-bpf-*.tar.zst' \
-          --exclude='*-kernel.bin' \
-          --exclude='bin/targets/${{ env.TARGET_ID }}/packages'
         # Release 不存在就建（body 里的 profile 行用于下面按配置清理）
         if ! gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
           gh release create "$tag" --repo "$GITHUB_REPOSITORY" \
             --title "Build x86-64 ($prof) $tag" \
             --notes "profile: $prof" || true
         fi
-        gh release upload "$tag" "/tmp/$asset" --repo "$GITHUB_REPOSITORY" --clobber
+        gh release upload "$tag" /tmp/release/* --repo "$GITHUB_REPOSITORY" --clobber
 
     # 清理旧的 Actions 记录：同一 profile（run 标题里带 "(<profile>)"）只保留
     # 最近 3 个成功 + 5 个失败，其余删除（删 run 会连带删它的 artifact）。
