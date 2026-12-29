@@ -166,6 +166,15 @@ mkdir -p package/natter2
 cp -a "$NATTER2_SRC/natter2" package/natter2/natter2
 cp -a "$NATTER2_SRC/luci-app-natter2" package/natter2/luci-app-natter2
 
+# netspeedtest：sirpdboy/netspeedtest（含 luci-app-netspeedtest / homebox / ookla-speedtest）
+# 按 README 的写法：整个仓库 clone 到 package/netspeedtest
+NETSPEEDTEST_SRC="${NETSPEEDTEST_SRC:-/tmp/netspeedtest-src}"
+[ -d "$NETSPEEDTEST_SRC/.git" ] || git clone --depth=1 https://github.com/sirpdboy/netspeedtest.git "$NETSPEEDTEST_SRC"
+mkdir -p package/netspeedtest
+cp -a "$NETSPEEDTEST_SRC/luci-app-netspeedtest" package/netspeedtest/luci-app-netspeedtest
+cp -a "$NETSPEEDTEST_SRC/homebox" package/netspeedtest/homebox
+cp -a "$NETSPEEDTEST_SRC/ookla-speedtest" package/netspeedtest/ookla-speedtest
+
 # smartdns：用 smartdns 官方组织的两个仓库整目录替换 feeds 里的
 #   https://github.com/smartdns/openwrt-smartdns   → feeds/packages/net/smartdns
 #   https://github.com/smartdns/luci-app-smartdns  → feeds/luci/applications/luci-app-smartdns
@@ -224,6 +233,9 @@ set_pkg luci-app-easytier m
 # Natter2（Hyy2001X/AutoBuild-Packages 的 natter2 + luci-app-natter2）—— =m：只产 apk
 set_pkg natter2 m
 set_pkg luci-app-natter2 m
+
+# NetSpeedTest（sirpdboy/netspeedtest）—— =m；其依赖会被 defconfig 自动带出
+set_pkg luci-app-netspeedtest m
 
 # FakeHTTP / FakeSIP（killadm 的 feed，diy-part1 里加的 src-git）—— =y：编进固件
 set_pkg fakehttp y

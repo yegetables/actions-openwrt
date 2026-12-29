@@ -33,6 +33,9 @@ env:
     openwrt/bin/packages/x86_64/*/luci-app-easytier-*.apk
     openwrt/bin/packages/x86_64/*/natter2-*.apk
     openwrt/bin/packages/x86_64/*/luci-app-natter2-*.apk
+    openwrt/bin/packages/x86_64/*/luci-app-netspeedtest-*.apk
+    openwrt/bin/packages/x86_64/*/homebox-*.apk
+    openwrt/bin/packages/x86_64/*/ookla-speedtest-*.apk
   REPO_URL: https://github.com/openwrt/openwrt
   REPO_BRANCH: v25.12.7
   # 与 profile 无关、所有 x86-64 变体共用的文件
