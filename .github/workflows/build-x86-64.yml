@@ -24,9 +24,6 @@ on:
 env:
   TARGET_DIR: sources/x86-64
   TARGET_ID: x86/64
-  # 注意：不要命名为 TARGET_ARCH —— GNU make 的内置变量 $(TARGET_ARCH) 会被塞进编译命令，
-  # 导致 scripts/config 编译报 "cc: error: x86_64: linker input file not found"
-  OPENWRT_TARGET_ARCH: x86_64
   # 自选上传（不在固件里的 =m 包）：名字 + 换行分隔的 glob 列表，换包只改这两行
   EXTRA_ARTIFACT_NAME: openwrt-x86-64-extra
   EXTRA_ARTIFACT_GLOBS: |
