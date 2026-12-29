@@ -85,13 +85,13 @@ grep '=[ym]' $(LINUX_DIR)/.config.set | LC_ALL=C sort | md5sum > $(LINUX_DIR)/.v
    - `packages.tar.gz`：官方仓库布局的 `packages/x86_64/`（各 feed）
    - `sha256sums.txt`：以上文件的 SHA256 校验和
 
-**按 tag 触发**：`Run workflow` 的 `Use workflow from` 下拉里可以切到 **Tags**（网页 UI 也支持）；或 CLI：`gh workflow run build-x86-64.yml --ref <tag> -f profile=v1`。
-成功后会**自动把这同一套文件挂到该 tag 的 Release**（`Releases → <tag>`，文件与 artifact 完全一致；编译失败不会创建/上传）。
-同一 profile 的 Release 也只保留最近 3 个成功的（更旧的 release 连同 tag 一起删）。
+**Release**：任何方式的成功构建（main 或 tag 触发都行）都会自动发一个 Release，tag 名 `<profile>-<短sha>`，名称 `Build x86-64 (<profile>) <短sha>`，body `profile: <profile>`，assets 与 artifact 相同（`/tmp/release/*`）；同一 commit 重跑会覆盖同名 asset。
+同一 profile 的 Release 只保留最近 5 个（`dev-drprasad/delete-older-releases`，`delete_tags: true`，`delete_tag_pattern: ^<profile>-`）。
+不再需要移动 v1 tag；直接用 `main` 触发即可（CLI：`gh workflow run build-x86-64.yml --ref main -f profile=v1`）。
 
 `profile` 决定用哪套 `config-*.conf` + `diy-part2-*.sh`（映射在 workflow 的 `Resolve profile` 一步的 `case` 里）。新增一个变体：在 `sources/x86-64/<profile>/` 建新 profile 目录放 config / diy 脚本，然后 ① `on.workflow_dispatch.inputs.profile.options` 加一个选项 ② `Resolve profile` 的 `case` 加一段。
 
-流程：checkout → 解析 profile → 释放磁盘 → 装依赖 → clone `openwrt` `v25.12.7` → 覆盖 feeds → `feeds update -a` / `install -a` → 覆盖 `.config` + 跑 `diy-part2` → `defconfig` → `download` → `make -j$(nproc)` → 整理产物（拆 kmods、重建索引、打包 `kmods.tar.gz` / `packages.tar.gz`、生成 `sha256sums.txt`）→ 上传 artifact / tag Release。
+流程：checkout → 解析 profile → 释放磁盘 → 装依赖 → clone `openwrt` `v25.12.7` → 覆盖 feeds → `feeds update -a` / `install -a` → 覆盖 `.config` + 跑 `diy-part2` → `defconfig` → `download` → `make -j$(nproc)` → 整理产物（拆 kmods、重建索引、打包 `kmods.tar.gz` / `packages.tar.gz`、生成 `sha256sums.txt`）→ 上传 artifact / Release。
 
 > 首次编译约 1 小时，`ALL_KMODS` 会编译全部内核模块。
 

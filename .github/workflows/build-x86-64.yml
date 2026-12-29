@@ -24,7 +24,7 @@ on:
         type: boolean
 
 permissions:
-  contents: write      # tag 触发时创建/更新 Release（传构建产物）
+  contents: write      # 创建/更新 Release 与 tag
   actions: write       # 清理旧 run
 
 env:
@@ -68,6 +68,7 @@ jobs:
         echo "OP_FILE=$OP_FILE" >> "$GITHUB_ENV"
         echo "DIY_P1_SH=$DIY_P1_SH" >> "$GITHUB_ENV"
         # artifact 名称带 profile + 短 commit hash（内容为整理后的固件/包产物）
+        echo "SHORT_SHA=$SHA" >> "$GITHUB_ENV"
         echo "ARTIFACT_NAME=openwrt-x86-64-${{ inputs.profile }}-$SHA" >> "$GITHUB_ENV"
         echo "CONFIG_HASH=$(sha256sum "$CFG" | cut -c1-12)" >> "$GITHUB_ENV"
         echo "profile=${{ inputs.profile }}  config=$CFG  diy2=$DIY2  artifact=openwrt-x86-64-${{ inputs.profile }}-$SHA"
@@ -171,7 +172,7 @@ jobs:
     #   重新跑 package/index（buildbot 同款 CONFIG_SIGNED_PACKAGES=），再对 kmods 目录单独建索引
     - name: Package output
       id: package_output
-      if: steps.compile.outputs.status == 'success'
+      if: success() && steps.compile.outputs.status == 'success'
       run: |
         set -e
         cd openwrt
@@ -197,30 +198,24 @@ jobs:
     # 一个 artifact 传整理后的产物：固件 + buildinfo + 按官方仓库布局的 kmods/packages tar.gz + sha256sums
     - name: Upload artifacts
       uses: actions/upload-artifact@main
-      if: steps.compile.outputs.status == 'success'
+      if: success() && steps.compile.outputs.status == 'success'
       with:
         name: ${{ env.ARTIFACT_NAME }}
         path: /tmp/release/
         if-no-files-found: error
 
-    # tag 触发的成功构建：把同一套产物挂到该 tag 的 Release
-    # （github.com/<repo>/tags 只是 tag 列表、挂不了文件；能挂文件的是 releases/tag/<tag>）
-    # 编译没成功不会走到这里（if 用 success + 上一步的 status 双保险）。
-    - name: Upload build to tag release
-      if: steps.compile.outputs.status == 'success' && github.ref_type == 'tag'
-      env:
-        GH_TOKEN: ${{ github.token }}
-      run: |
-        set -e
-        tag="${{ github.ref_name }}"
-        prof="${{ inputs.profile }}"
-        # Release 不存在就建（body 里的 profile 行用于下面按配置清理）
-        if ! gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-          gh release create "$tag" --repo "$GITHUB_REPOSITORY" \
-            --title "Build x86-64 ($prof) $tag" \
-            --notes "profile: $prof" || true
-        fi
-        gh release upload "$tag" /tmp/release/* --repo "$GITHUB_REPOSITORY" --clobber
+    # 每次编译成功都发一个按 commit hash 的 Release（tag = <profile>-<短sha>）
+    # 同一 commit 重跑时同名 tag → 复用该 release、覆盖同名 asset
+    - name: Release
+      if: success() && steps.compile.outputs.status == 'success'
+      uses: softprops/action-gh-release@v2
+      with:
+        tag_name: ${{ inputs.profile }}-${{ env.SHORT_SHA }}
+        name: Build x86-64 (${{ inputs.profile }}) ${{ env.SHORT_SHA }}
+        body: "profile: ${{ inputs.profile }}"
+        target_commitish: ${{ github.sha }}
+        files: /tmp/release/*
+        overwrite_files: true
 
     # 清理旧的 Actions 记录：同一 profile（run 标题里带 "(<profile>)"）只保留
     # 最近 3 个成功 + 5 个失败，其余删除（删 run 会连带删它的 artifact）。
@@ -277,31 +272,16 @@ jobs:
             subprocess.run(["gh", "api", "-X", "DELETE", f"repos/{repo}/actions/runs/{r['id']}"],
                            capture_output=True, text=True)
 
-        # 同一 profile 的 tag 上传（Release）也只留最近 3 个成功的（按 release created_at 倒序）
-        rel_out = subprocess.run(["gh", "api", "--paginate",
-                                  f"repos/{repo}/releases?per_page=100"],
-                                 capture_output=True, text=True).stdout
-        releases = []
-        idx = 0
-        while idx < len(rel_out):
-            obj, end = json.JSONDecoder().raw_decode(rel_out, idx)
-            idx = end
-            while idx < len(rel_out) and rel_out[idx].isspace():
-                idx += 1
-            pages = obj if isinstance(obj, list) else [obj]
-            releases.extend(pages)
-        mine = [x for x in releases if f"profile: {profile}" in (x.get("body") or "")]
-        mine.sort(key=lambda x: x.get("created_at") or "", reverse=True)
-        for rel in mine[3:]:
-            subprocess.run(["gh", "api", "-X", "DELETE",
-                            f"repos/{repo}/releases/{rel['id']}"],
-                           capture_output=True, text=True)
-            # 连 tag 一起删（这个 tag 只是为了挂构建产物）
-            tag_name = rel.get("tag_name") or ""
-            if tag_name:
-                subprocess.run(["gh", "api", "-X", "DELETE",
-                                f"repos/{repo}/git/refs/tags/{tag_name}"],
-                               capture_output=True, text=True)
-        print(f"profile {profile}: kept {n_ok} success / {n_fail} failed, deleted {len(doomed)} runs; "
-              f"kept {min(len(mine),3)} tag releases, deleted {max(len(mine)-3,0)}")
+        print(f"profile {profile}: kept {n_ok} success / {n_fail} failed, deleted {len(doomed)} runs")
         PY
+
+    # 同一 profile 的旧 Release/tag 只保留最近 5 个
+    - name: Cleanup old releases
+      if: always()
+      uses: dev-drprasad/delete-older-releases@v0.3.4
+      with:
+        keep_latest: 5
+        delete_tags: true
+        delete_tag_pattern: ^${{ inputs.profile }}-
+      env:
+        GITHUB_TOKEN: ${{ github.token }}
