@@ -75,7 +75,7 @@ grep '=[ym]' $(LINUX_DIR)/.config.set | LC_ALL=C sort | md5sum > $(LINUX_DIR)/.v
 
 1. 推到 GitHub 仓库
 2. Actions → **Build x86-64** → `Run workflow` → 选 **profile**（`kmod-compat`）→ Run
-3. 完成后在该 run 的 Artifacts 里下载 `openwrt-x86-64-kmod-compat`
+3. 完成后在该 run 的 Artifacts 里下载：`openwrt-x86-64-firmware-kmod-compat`（固件镜像）、`openwrt-x86-64-extra-packages`（`=m` 自选包 apk）
 
 `profile` 决定用哪套 `config-*.conf` + `diy-part2-*.sh`（映射在 workflow 的 `Resolve profile` 一步的 `case` 里）。新增一个变体：在 `sources/x86-64/` 放新 config / diy 脚本，然后 ① `on.workflow_dispatch.inputs.profile.options` 加一个选项 ② `Resolve profile` 的 `case` 加一段。
 

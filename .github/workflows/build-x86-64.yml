@@ -25,7 +25,7 @@ env:
   TARGET_DIR: sources/x86-64
   TARGET_ID: x86/64
   # 自选上传（不在固件里的 =m 包）：名字 + 换行分隔的 glob 列表，换包只改这两行
-  EXTRA_ARTIFACT_NAME: openwrt-x86-64-extra
+  EXTRA_ARTIFACT_NAME: openwrt-x86-64-extra-packages
   EXTRA_ARTIFACT_GLOBS: |
     openwrt/bin/packages/x86_64/packages/smartdns-*.apk
     openwrt/bin/packages/x86_64/*/luci-app-smartdns-*.apk
@@ -69,14 +69,14 @@ jobs:
           kmod-compat)
             CFG=sources/x86-64/config-kmod-compat.conf
             DIY2=sources/x86-64/diy-part2-base.sh
-            ART=openwrt-x86-64-kmod-compat
+            ART=openwrt-x86-64-firmware-kmod-compat
             ;;
           *)
             echo "unknown profile: ${{ inputs.profile }}"; exit 1
             ;;
         esac
         # 不要叫 PROFILE：OpenWrt 的 include/target.mk 有 PROFILE?=$(CONFIG_TARGET_PROFILE)，
-        # 环境变量会覆盖它 → 产物被改成 openwrt-x86-64-kmod-compat.manifest / -rootfs.tar.gz
+        # 环境变量会覆盖它 → 产物 manifest 会被改名（不是 x86-64-generic）
         echo "BUILD_PROFILE=${{ inputs.profile }}" >> "$GITHUB_ENV"
         echo "CONFIG_FILE=$CFG" >> "$GITHUB_ENV"
         echo "DIY_P2_SH=$DIY2" >> "$GITHUB_ENV"
