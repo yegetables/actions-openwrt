@@ -208,6 +208,11 @@ set_pkg luci-theme-argon
 set_pkg smartdns m
 set_pkg smartdns-ui m
 
+# EasyTier（EasyTier/luci-app-easytier feed，diy-part1 里加的 src-git）—— =m：只产 apk 不烧进固件
+set_pkg easytier m
+set_pkg easytier-noweb m
+set_pkg luci-app-easytier m
+
 # FakeHTTP / FakeSIP（killadm 的 feed，diy-part1 里加的 src-git）—— =y：编进固件
 set_pkg fakehttp y
 set_pkg luci-app-fakehttp y

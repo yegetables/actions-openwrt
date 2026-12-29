@@ -18,3 +18,5 @@ add_feed() {
 add_feed 'src-git fakehttp https://github.com/killadm/luci-app-fakehttp.git'
 # killadm/luci-app-fakesip（含 fakesip + luci-app-fakesip 两个包）
 add_feed 'src-git fakesip https://github.com/killadm/luci-app-fakesip.git'
+# EasyTier/luci-app-easytier（含 easytier / easytier-noweb / luci-app-easytier）
+add_feed 'src-git easytier https://github.com/EasyTier/luci-app-easytier.git'
