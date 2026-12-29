@@ -69,16 +69,38 @@ chmod +x package/base-files/files/etc/uci-defaults/98-set-repo-mirror
 cat > package/base-files/files/etc/uci-defaults/98-set-custom-feed <<'EOF'
 #!/bin/sh
 [ -f /etc/apk/repositories.d/customfeeds.list ] || exit 0
-grep -q 'jihebube' /etc/apk/repositories.d/customfeeds.list && exit 0
-cat >> /etc/apk/repositories.d/customfeeds.list <<'FEED_EOF'
+
+# 第三方 apk 源（jihebube）—— 默认注释；去掉行首 # 即启用（同时需要公钥）
+grep -q 'jihebube' /etc/apk/repositories.d/customfeeds.list || cat >> /etc/apk/repositories.d/customfeeds.list <<'FEED_EOF'
 
 # 第三方 apk 源（jihebube）—— 去掉下面行首的 # 即启用（同时需要 /etc/apk/keys/jihe-feed.pem）
 # wget -q -O /etc/apk/keys/jihe-feed.pem https://jihebube.github.io/openwrt-apk-feed/keys/jihe-feed.pem
 # https://jihebube.github.io/openwrt-apk-feed/25.12/x86_64/packages.adb
 FEED_EOF
+
+# daeuniverse apk 源（dae / honk）—— 默认注释；@daeuniverse 标签 = 指定从本软件源装包
+# 不带标签时 apk 优先用系统软件包（同名包）
+grep -q 'daeuniverse' /etc/apk/repositories.d/customfeeds.list || cat >> /etc/apk/repositories.d/customfeeds.list <<'FEED_EOF'
+
+# daeuniverse apk 源（dae / honk）—— 去掉下面源行行首的 # 即启用，然后 apk update
+# 公钥已内置 /etc/apk/keys/daeuniverse.pem，不用再下载
+# 用法：apk add dae@daeuniverse luci-app-dae@daeuniverse
+# @daeuniverse https://openwrt.daeuniverse.org/25.12/packages/x86_64/packages.adb
+# @daeuniverse https://openwrt.daeuniverse.org/25.12/kmods/25.12.7/x86/64/packages.adb
+FEED_EOF
 exit 0
 EOF
 chmod +x package/base-files/files/etc/uci-defaults/98-set-custom-feed
+
+# daeuniverse 源公钥：预置进镜像 /etc/apk/keys/daeuniverse.pem（这样用户取消注释源就能直接用）
+# 公钥内容取自 https://openwrt.daeuniverse.org/public-key.pem（2026-12-29）
+mkdir -p package/base-files/files/etc/apk/keys
+cat > package/base-files/files/etc/apk/keys/daeuniverse.pem <<'KEY_EOF'
+-----BEGIN PUBLIC KEY-----
+MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAERf20tmNBwLDuBwz+xqRCdbC2ZaRb
+NFtMWyDs1/vKUNWxLZ0gfHU0jxR9TV8vs6dGFXaoMeOBxD4S5ZYCYpMicQ==
+-----END PUBLIC KEY-----
+KEY_EOF
 
 # rc.local：每次开机执行；幂等（用标记注释判断是否已写过，重复跑不会重复加）
 # rc.local 原文结尾有 exit 0 —— 每次写之前先把那行去掉，写完再补回去
