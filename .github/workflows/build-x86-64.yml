@@ -164,6 +164,22 @@ jobs:
       uses: P3TERX/ssh2actions@v1.0.0
       timeout-minutes: 60
 
+    # 上传前精简 targets/：固件只留 combined 镜像 + kernel.bin + 元数据；
+    # 删掉：*rootfs*（rootfs.img.gz / rootfs.tar.gz / targz-rootfs.tar.gz 都是拆开的 rootfs，用户用 combined 就够）、
+    #       llvm-bpf-*.tar.zst（BPF 工具链，不是固件，55M）、
+    #       packages/（固件内置 kmod 的 apk 集合，52M；bin/packages 里已经有另一份）
+    - name: Prune targets directory
+      if: steps.compile.outputs.status == 'success'
+      run: |
+        cd openwrt/bin/targets/${{ env.TARGET_ID }}
+        rm -f ./*rootfs* ./llvm-bpf-*.tar.zst
+        rm -rf ./packages
+        # sha256sums 里被删的行也去掉（保留的条目仍校验）
+        if [ -f sha256sums ]; then
+          grep -vE 'rootfs|llvm-bpf|packages/' sha256sums > sha256sums.new && mv sha256sums.new sha256sums
+        fi
+        ls -la
+
     # 整个 bin/ 一个 artifact：bin/targets/<target>/（固件）+ bin/packages/<arch>/（所有编译出的 apk）
     - name: Upload bin directory
       uses: actions/upload-artifact@main
