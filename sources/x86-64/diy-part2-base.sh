@@ -190,6 +190,21 @@ rm -rf feeds/packages/net/smartdns feeds/luci/applications/luci-app-smartdns
 cp -a "$SDNS_PKG_DIR" feeds/packages/net/smartdns && rm -rf feeds/packages/net/smartdns/.git
 cp -a "$SDNS_LUCI_DIR" feeds/luci/applications/luci-app-smartdns && rm -rf feeds/luci/applications/luci-app-smartdns/.git
 
+# ---------- 修 bind 的 host 库泄漏（详见 docs/踩坑-openwrt-本地构建.md）----------
+# bind 源码自带一份老 ltmain.sh（libtool 2.5.4），不走 OpenWrt 自己的 host libtool
+# （tools/libtool 的 120-strip-unsafe-dirs-for-relinking.patch 会把 relink 命令里的
+# -L/usr/lib 删掉）。于是 relink 时带着 -L/usr/lib，在 Arch 上会链到宿主
+# /usr/lib/libssl.so（openssl 4.x）→ libdns/libns/libisccfg 的 DT_NEEDED 变成
+# libssl.so.4/libcrypto.so.4，打包时报 missing dependencies。Ubuntu(multiarch) 的
+# libssl 在 /usr/lib/x86_64-linux-gnu，没这个坑，所以 Actions 能过。
+# 上游修复：openwrt/packages PR 31278（2026-11-21，master），一行 PKG_FIXUP:=libtool
+# —— 让它 autoreconf、用 OpenWrt 的 libtool（带 120 补丁）重新生成 ltmain.sh。
+# openwrt-25.12 分支还没这行，这里本地补上（幂等）。
+BIND_MK=feeds/packages/net/bind/Makefile
+if [ -f "$BIND_MK" ] && ! grep -q '^PKG_FIXUP:=libtool' "$BIND_MK"; then
+	sed -i '/^PKG_BUILD_PARALLEL:=1$/a PKG_FIXUP:=libtool' "$BIND_MK"
+fi
+
 # 把要编进固件的包写进 .config（幂等：有就改 y，没有就追加）
 # 本地单独跑 diy-part2 时 .config 可能还没拷进来，先补上
 [ -f .config ] || cp "$FALLBACK_CONFIG" .config
