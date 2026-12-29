@@ -88,6 +88,17 @@ grep -q 'daeuniverse' /etc/apk/repositories.d/customfeeds.list || cat >> /etc/ap
 # @daeuniverse https://openwrt.daeuniverse.org/25.12/packages/x86_64/packages.adb
 # @daeuniverse https://openwrt.daeuniverse.org/25.12/kmods/25.12.7/x86/64/packages.adb
 FEED_EOF
+
+# nikki apk 源（nikkinikki-org/OpenWrt-nikki）—— 默认注释；源地址按 DISTRIB_RELEASE 分支
+#   https://nikkinikki.pages.dev/<openwrt-25.12|x86_64>/nikki/packages.adb
+# 公钥已内置 /etc/apk/keys/nikki.pem
+grep -q 'nikkinikki' /etc/apk/repositories.d/customfeeds.list || cat >> /etc/apk/repositories.d/customfeeds.list <<'FEED_EOF'
+
+# nikki apk 源（nikkinikki-org/OpenWrt-nikki）—— 去掉下面源行行首的 # 即启用，然后 apk update
+# 公钥已内置 /etc/apk/keys/nikki.pem
+# 用法：apk add nikki luci-app-nikki luci-i18n-nikki-zh-cn
+# https://nikkinikki.pages.dev/openwrt-25.12/x86_64/nikki/packages.adb
+FEED_EOF
 exit 0
 EOF
 chmod +x package/base-files/files/etc/uci-defaults/98-set-custom-feed
@@ -99,6 +110,15 @@ cat > package/base-files/files/etc/apk/keys/daeuniverse.pem <<'KEY_EOF'
 -----BEGIN PUBLIC KEY-----
 MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAERf20tmNBwLDuBwz+xqRCdbC2ZaRb
 NFtMWyDs1/vKUNWxLZ0gfHU0jxR9TV8vs6dGFXaoMeOBxD4S5ZYCYpMicQ==
+-----END PUBLIC KEY-----
+KEY_EOF
+
+# nikki 源公钥：预置进镜像 /etc/apk/keys/nikki.pem
+# 公钥内容取自 https://nikkinikki.pages.dev/public-key.pem（2026-12-29）
+cat > package/base-files/files/etc/apk/keys/nikki.pem <<'KEY_EOF'
+-----BEGIN PUBLIC KEY-----
+MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAETOwt83tzTFqyvjwimjuuvslR40t6
+XnROMwxZsC0iQAr2hHjuXX8qyhf5WaD2Hd897+Gc1/+4W4DMqroNp5w2Dg==
 -----END PUBLIC KEY-----
 KEY_EOF
 
