@@ -20,6 +20,15 @@ env:
   TARGET_DIR: sources/x86-64
   TARGET_ID: x86/64
   TARGET_ARCH: x86_64
+  # 自选上传（不在固件里的 =m 包）：名字 + 换行分隔的 glob 列表，换包只改这两行
+  EXTRA_ARTIFACT_NAME: openwrt-x86-64-extra
+  EXTRA_ARTIFACT_GLOBS: |
+    openwrt/bin/packages/x86_64/packages/smartdns-*.apk
+    openwrt/bin/packages/x86_64/packages/smartdns-ui-*.apk
+    openwrt/bin/packages/x86_64/*/fakehttp-*.apk
+    openwrt/bin/packages/x86_64/*/luci-app-fakehttp-*.apk
+    openwrt/bin/packages/x86_64/*/fakesip-*.apk
+    openwrt/bin/packages/x86_64/*/luci-app-fakesip-*.apk
   REPO_URL: https://github.com/openwrt/openwrt
   REPO_BRANCH: v25.12.7
   # 与 profile 无关、所有 x86-64 变体共用的文件
@@ -147,13 +156,11 @@ jobs:
         name: ${{ env.ARTIFACT_NAME }}
         path: openwrt/bin/targets/${{ env.TARGET_ID }}/
 
-    # =m 的包只产 apk（不烧进固件）；只传 smartdns 相关的两个
-    - name: Upload smartdns packages
+    # 自选包上传：按 EXTRA_ARTIFACT_GLOBS（换行分隔的 glob）挑出 bin/packages 下指定的 apk 打包上传
+    - name: Upload extra packages
       uses: actions/upload-artifact@main
       if: steps.compile.outputs.status == 'success'
       with:
-        name: openwrt-x86-64-smartdns
-        path: |
-          openwrt/bin/packages/${{ env.TARGET_ARCH }}/packages/smartdns-*.apk
-          openwrt/bin/packages/${{ env.TARGET_ARCH }}/packages/smartdns-ui-*.apk
+        name: ${{ env.EXTRA_ARTIFACT_NAME }}
+        path: ${{ env.EXTRA_ARTIFACT_GLOBS }}
         if-no-files-found: warn

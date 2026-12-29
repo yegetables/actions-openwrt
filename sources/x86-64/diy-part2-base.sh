@@ -116,15 +116,20 @@ clone_pkg https://github.com/anothaDev/luci-theme-vantage.git package/luci-theme
 clone_pkg https://github.com/huladabang/luci-theme-maofan.git package/luci-theme-maofan
 clone_pkg https://github.com/jerrykuku/luci-theme-argon.git package/luci-theme-argon
 
-# smartdns：换成 lwb1978/openwrt-smartdns 的 Makefile（比官方多 smartdns-ui 包 → 配出 WebUI 开关）
+# smartdns：用 smartdns 官方组织的两个仓库整目录替换 feeds 里的
+#   https://github.com/smartdns/openwrt-smartdns   → feeds/packages/net/smartdns
+#   https://github.com/smartdns/luci-app-smartdns  → feeds/luci/applications/luci-app-smartdns
 # 官方 feeds 的 smartdns 只有 Package/smartdns，没有 Package/smartdns-ui；
 # luci-app-smartdns 的「Enable Web UI」开关只在 /usr/lib/smartdns_ui.so 存在时才显示。
 # 只编包、不编进固件：.config 里设为 =m（只产 apk，不烧进镜像）
-SMARTDNS_SRC="${SMARTDNS_SRC:-/tmp/openwrt-smartdns-src}"
-if [ ! -d "$SMARTDNS_SRC/.git" ]; then
-	git clone --depth=1 https://github.com/lwb1978/openwrt-smartdns.git "$SMARTDNS_SRC"
-fi
-cp "$SMARTDNS_SRC/Makefile" feeds/packages/net/smartdns/Makefile
+SDNS_PKG_DIR="${SDNS_PKG_DIR:-/tmp/smartdns-openwrt-smartdns-src}"
+SDNS_LUCI_DIR="${SDNS_LUCI_DIR:-/tmp/smartdns-luci-app-smartdns-src}"
+[ -d "$SDNS_PKG_DIR/.git" ] || git clone --depth=1 https://github.com/smartdns/openwrt-smartdns.git "$SDNS_PKG_DIR"
+[ -d "$SDNS_LUCI_DIR/.git" ] || git clone --depth=1 https://github.com/smartdns/luci-app-smartdns.git "$SDNS_LUCI_DIR"
+# 整目录替换（只排除 .git），这样 Makefile / htdocs / root 全用官方仓库的
+rm -rf feeds/packages/net/smartdns feeds/luci/applications/luci-app-smartdns
+cp -a "$SDNS_PKG_DIR" feeds/packages/net/smartdns && rm -rf feeds/packages/net/smartdns/.git
+cp -a "$SDNS_LUCI_DIR" feeds/luci/applications/luci-app-smartdns && rm -rf feeds/luci/applications/luci-app-smartdns/.git
 
 # 把要编进固件的包写进 .config（幂等：有就改 y，没有就追加）
 # 本地单独跑 diy-part2 时 .config 可能还没拷进来，先补上
@@ -160,6 +165,12 @@ set_pkg luci-theme-argon
 # SmartDNS + WebUI（=m：只编包不烧进固件；smartdns-ui 带 /usr/lib/smartdns_ui.so）
 set_pkg smartdns m
 set_pkg smartdns-ui m
+
+# FakeHTTP / FakeSIP（killadm 的 feed，diy-part1 里加的 src-git）—— =y：编进固件
+set_pkg fakehttp y
+set_pkg luci-app-fakehttp y
+set_pkg fakesip y
+set_pkg luci-app-fakesip y
 
 # ---------- 处理冲突 ----------
 # 当前没有冲突包需要处理；以后加 nikki 等第三方包有冲突时按参考仓库写法：
