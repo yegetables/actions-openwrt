@@ -52,7 +52,8 @@ chmod +x package/base-files/files/etc/uci-defaults/98-set-diag-host
 
 # 软件源换腾讯镜像（首启一次，跑完自删）
 # distfeeds.list 是构建时生成的（package/base-files/Makefile），diy-part2 时还不存在；
-# 所以用 uci-defaults 首启时 sed 掉默认源域名
+# 所以用 uci-defaults 首启时 sed 掉默认源域名。
+# （kmods 源行由 CONFIG_BUILDBOT=y 在构建时自动写入 distfeeds.list，不用这里再补）
 cat > package/base-files/files/etc/uci-defaults/98-set-repo-mirror <<'EOF'
 #!/bin/sh
 [ -f /etc/apk/repositories.d/distfeeds.list ] || exit 0
