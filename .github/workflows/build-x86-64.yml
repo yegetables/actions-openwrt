@@ -30,26 +30,6 @@ permissions:
 env:
   TARGET_DIR: sources/x86-64
   TARGET_ID: x86/64
-  # 自选上传（不在固件里的 =m 包）：glob 列表，换包改这里
-  # （artifact 名字带短 commit hash，在 Resolve profile 里生成）
-  EXTRA_ARTIFACT_GLOBS: |
-    openwrt/bin/packages/x86_64/packages/smartdns-*.apk
-    openwrt/bin/packages/x86_64/*/luci-app-smartdns-*.apk
-    openwrt/bin/packages/x86_64/*/luci-i18n-smartdns-zh-cn-*.apk
-    openwrt/bin/packages/x86_64/*/luci-i18n-easytier-zh-cn-*.apk
-    openwrt/bin/packages/x86_64/*/luci-i18n-natter2-zh-cn-*.apk
-    openwrt/bin/packages/x86_64/*/luci-i18n-netspeedtest-zh-cn-*.apk
-    openwrt/bin/packages/x86_64/*/fakehttp-*.apk
-    openwrt/bin/packages/x86_64/*/luci-app-fakehttp-*.apk
-    openwrt/bin/packages/x86_64/*/fakesip-*.apk
-    openwrt/bin/packages/x86_64/*/luci-app-fakesip-*.apk
-    openwrt/bin/packages/x86_64/*/easytier-*.apk
-    openwrt/bin/packages/x86_64/*/luci-app-easytier-*.apk
-    openwrt/bin/packages/x86_64/*/natter2-*.apk
-    openwrt/bin/packages/x86_64/*/luci-app-natter2-*.apk
-    openwrt/bin/packages/x86_64/*/luci-app-netspeedtest-*.apk
-    openwrt/bin/packages/x86_64/*/homebox-*.apk
-    openwrt/bin/packages/x86_64/*/ookla-speedtest-*.apk
   REPO_URL: https://github.com/openwrt/openwrt
   REPO_BRANCH: v25.12.7
   # 与 profile 无关、所有 x86-64 变体共用的文件
@@ -75,7 +55,6 @@ jobs:
           v1)
             CFG=sources/x86-64/config-v1.conf
             DIY2=sources/x86-64/diy-part2-base.sh
-            ART=openwrt-x86-64-firmware-v1
             ;;
           *)
             echo "unknown profile: ${{ inputs.profile }}"; exit 1
@@ -87,10 +66,10 @@ jobs:
         echo "BUILD_PROFILE=${{ inputs.profile }}" >> "$GITHUB_ENV"
         echo "CONFIG_FILE=$CFG" >> "$GITHUB_ENV"
         echo "DIY_P2_SH=$DIY2" >> "$GITHUB_ENV"
-        echo "ARTIFACT_NAME=$ART-$SHA" >> "$GITHUB_ENV"
-        echo "EXTRA_ARTIFACT_NAME=openwrt-x86-64-extra-packages-$SHA" >> "$GITHUB_ENV"
+        # 整个 bin/ 一个 artifact（跟其它 Actions-OpenWrt 一样整传），名字带 profile + 短 commit hash
+        echo "ARTIFACT_NAME=openwrt-x86-64-${{ inputs.profile }}-$SHA" >> "$GITHUB_ENV"
         echo "CONFIG_HASH=$(sha256sum "$CFG" | cut -c1-12)" >> "$GITHUB_ENV"
-        echo "profile=${{ inputs.profile }}  config=$CFG  diy2=$DIY2  artifact=$ART-$SHA"
+        echo "profile=${{ inputs.profile }}  config=$CFG  diy2=$DIY2  artifact=openwrt-x86-64-${{ inputs.profile }}-$SHA"
 
     - name: Free disk space
       uses: jlumbroso/free-disk-space@main
@@ -185,21 +164,14 @@ jobs:
       uses: P3TERX/ssh2actions@v1.0.0
       timeout-minutes: 60
 
+    # 整个 bin/ 一个 artifact：bin/targets/<target>/（固件）+ bin/packages/<arch>/（所有编译出的 apk）
     - name: Upload bin directory
       uses: actions/upload-artifact@main
       if: steps.compile.outputs.status == 'success'
       with:
         name: ${{ env.ARTIFACT_NAME }}
-        path: openwrt/bin/targets/${{ env.TARGET_ID }}/
-
-    # 自选包上传：按 EXTRA_ARTIFACT_GLOBS（换行分隔的 glob）挑出 bin/packages 下指定的 apk 打包上传
-    - name: Upload extra packages
-      uses: actions/upload-artifact@main
-      if: steps.compile.outputs.status == 'success'
-      with:
-        name: ${{ env.EXTRA_ARTIFACT_NAME }}
-        path: ${{ env.EXTRA_ARTIFACT_GLOBS }}
-        if-no-files-found: warn
+        path: openwrt/bin/
+        if-no-files-found: error
 
     # 清理旧的 Actions 记录：同一 profile（run 标题里带 "(<profile>)"）只保留
     # 最近 3 个成功 + 5 个失败，其余删除（删 run 会连带删它的 artifact）。
