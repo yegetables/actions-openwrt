@@ -12,7 +12,7 @@
 │   └── build-x86-64.yml            # x86_64 的构建流程
 ├── sources/
 │   ├── x86-64/                     # 一个架构一个目录
-│   │   ├── config-kmod-compat.conf #   构建配置
+│   │   ├── config-v1.conf          #   构建配置
 │   │   ├── feeds-official-pin.conf #   feeds 列表（固定 commit）
 │   │   ├── diy-part1-feeds.sh      #   feeds update 之前
 │   │   └── diy-part2-base.sh       #   feeds update 之后
@@ -24,7 +24,7 @@
 └── README.md
 ```
 
-**新增一个架构 / 多套配置** = 建 `sources/<名字>/` 放一套文件（文件名按用途区分，比如 `config-kmod-compat.conf` / `config-lite.conf`，`diy-part2-base.sh` / `diy-part2-nikki.sh`） + 复制 `.github/workflows/build-x86-64.yml` 改 `TARGET_DIR` / `FEEDS_CONF` / `CONFIG_FILE` / `DIY_P1_SH` / `DIY_P2_SH` / `ARTIFACT_NAME` 等 env。同一个 `sources/` 目录里多套 config + 多个 diy 脚本可以自由组合出多套构建。
+**新增一个架构 / 多套配置** = 建 `sources/<名字>/` 放一套文件（文件名按用途区分，比如 `config-v1.conf` / `config-lite.conf`，`diy-part2-base.sh` / `diy-part2-nikki.sh`） + 复制 `.github/workflows/build-x86-64.yml` 改 `TARGET_DIR` / `FEEDS_CONF` / `CONFIG_FILE` / `DIY_P1_SH` / `DIY_P2_SH` / `ARTIFACT_NAME` 等 env。同一个 `sources/` 目录里多套 config + 多个 diy 脚本可以自由组合出多套构建。
 
 本地构建产物 / 源码树（`openwrt/`、`dl/`、`bin/`、`tools/`、`.build-logs/`）经 `.gitignore` 排除，不提交。
 
@@ -34,7 +34,7 @@
 
 | 文件 | 作用 |
 | --- | --- |
-| `sources/x86-64/config-kmod-compat.conf` | OpenWrt 构建配置（官方 x86/64 基线 + 对齐项 + 自定义包） |
+| `sources/x86-64/config-v1.conf` | OpenWrt 构建配置（官方 x86/64 基线 + 对齐项 + 自定义包） |
 | `sources/x86-64/diy-part1-feeds.sh` | feeds update **之前**执行（当前不改 feeds） |
 | `sources/x86-64/diy-part2-base.sh` | feeds update **之后**：改默认 IP / 时区 / 主题 / 诊断目标 / 软件源镜像 / rc.local / 克隆主题包 |
 | `sources/x86-64/feeds-official-pin.conf` | 固定到 v25.12.7 官方 commit 的 feeds 列表 |
@@ -74,8 +74,8 @@ grep '=[ym]' $(LINUX_DIR)/.config.set | LC_ALL=C sort | md5sum > $(LINUX_DIR)/.v
 **手动触发**（唯一触发方式，不监听 push / tag / 定时）：
 
 1. 推到 GitHub 仓库
-2. Actions → **Build x86-64** → `Run workflow` → 选 **profile**（`kmod-compat`）→ Run
-3. 完成后在该 run 的 Artifacts 里下载：`openwrt-x86-64-firmware-kmod-compat`（固件镜像）、`openwrt-x86-64-extra-packages`（`=m` 自选包 apk）
+2. Actions → **Build x86-64** → `Run workflow` → 选 **profile**（`v1`）→ Run
+3. 完成后在该 run 的 Artifacts 里下载：`openwrt-x86-64-firmware-v1`（固件镜像）、`openwrt-x86-64-extra-packages`（`=m` 自选包 apk）
 
 `profile` 决定用哪套 `config-*.conf` + `diy-part2-*.sh`（映射在 workflow 的 `Resolve profile` 一步的 `case` 里）。新增一个变体：在 `sources/x86-64/` 放新 config / diy 脚本，然后 ① `on.workflow_dispatch.inputs.profile.options` 加一个选项 ② `Resolve profile` 的 `case` 加一段。
 
@@ -87,7 +87,7 @@ grep '=[ym]' $(LINUX_DIR)/.config.set | LC_ALL=C sort | md5sum > $(LINUX_DIR)/.v
 
 ```bash
 git clone https://github.com/openwrt/openwrt && cd openwrt && git checkout v25.12.7
-# 把 sources/x86-64/ 下的 feeds-official-pin.conf / config-kmod-compat.conf 拷进 openwrt/，依次执行：
+# 把 sources/x86-64/ 下的 feeds-official-pin.conf / config-v1.conf 拷进 openwrt/，依次执行：
 ./scripts/feeds update -a && ./scripts/feeds install -a
 bash <仓库>/sources/x86-64/diy-part2-base.sh
 make defconfig

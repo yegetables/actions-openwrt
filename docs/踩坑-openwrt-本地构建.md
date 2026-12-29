@@ -114,8 +114,8 @@ fi
 ### 2.2 环境变量名撞 OpenWrt 自己的 `PROFILE?=`
 
 `include/target.mk:143` 有 `PROFILE?=$(CONFIG_TARGET_PROFILE)`；
-env 里 `PROFILE=kmod-compat` 会覆盖它（`?=` 认为环境变量已定义）→
-产物名变成 `openwrt-x86-64-kmod-compat.manifest` / `-rootfs.tar.gz`。
+env 里 `PROFILE=<profile名>` 会覆盖它（`?=` 认为环境变量已定义）→
+产物名变成 `openwrt-x86-64-<profile名>.manifest` / `-rootfs.tar.gz`（当时 profile 叫 kmod-compat，现在的 v1 也一样会中招）。
 **修**：workflow 里改用 `BUILD_PROFILE`。
 
 **教训**：往 workflow/env 写变量名之前，先把名字跟

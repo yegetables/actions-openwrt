@@ -10,7 +10,7 @@ set -e
 
 SCRIPT_DIR=$(cd "$(dirname "$0")" && pwd)
 # 本地单独跑脚本时（openwrt/.config 还没拷进来）的兜底配置（workflow 会自己先 cp .config）
-FALLBACK_CONFIG="${FALLBACK_CONFIG:-$SCRIPT_DIR/config-kmod-compat.conf}"
+FALLBACK_CONFIG="${FALLBACK_CONFIG:-$SCRIPT_DIR/config-v1.conf}"
 
 # ---------- 修改配置 ----------
 # Modify default IP

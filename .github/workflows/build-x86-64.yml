@@ -11,10 +11,10 @@ on:
       profile:
         description: '构建配置（决定用哪套 config / diy 脚本）'
         required: true
-        default: kmod-compat
+        default: v1
         type: choice
         options:
-          - kmod-compat
+          - v1
       ssh:
         description: '出错时开 SSH 调试会话（tmate），跑完不自动退出'
         required: false
@@ -66,10 +66,10 @@ jobs:
       run: |
         set -e
         case "${{ inputs.profile }}" in
-          kmod-compat)
-            CFG=sources/x86-64/config-kmod-compat.conf
+          v1)
+            CFG=sources/x86-64/config-v1.conf
             DIY2=sources/x86-64/diy-part2-base.sh
-            ART=openwrt-x86-64-firmware-kmod-compat
+            ART=openwrt-x86-64-firmware-v1
             ;;
           *)
             echo "unknown profile: ${{ inputs.profile }}"; exit 1
