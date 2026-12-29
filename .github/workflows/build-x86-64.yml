@@ -15,6 +15,11 @@ on:
         type: choice
         options:
           - kmod-compat
+      ssh:
+        description: '出错时开 SSH 调试会话（tmate），跑完不自动退出'
+        required: false
+        default: false
+        type: boolean
 
 env:
   TARGET_DIR: sources/x86-64
@@ -161,6 +166,13 @@ jobs:
         echo "$(nproc) thread compile"
         make -j$(nproc) || make -j1 || make -j1 V=s
         echo "status=success" >> $GITHUB_OUTPUT
+
+    # 失败时停住现场：开了 ssh 输入时，出错后起 tmate 会话等你连进来排查
+    # （tmate 不需要任何密钥；连接信息会打在日志里）。连上后 `touch /tmp/continue` 继续结束。
+    - name: SSH debug on failure
+      if: ${{ failure() && inputs.ssh }}
+      uses: P3TERX/ssh2actions@v1.0.0
+      timeout-minutes: 60
 
     - name: Upload bin directory
       uses: actions/upload-artifact@main
