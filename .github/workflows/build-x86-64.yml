@@ -24,8 +24,8 @@ on:
         type: boolean
 
 permissions:
-  contents: read
-  actions: write
+  contents: write      # tag 触发时创建/更新 Release（传构建产物）
+  actions: write       # 清理旧 run
 
 env:
   TARGET_DIR: sources/x86-64
@@ -183,6 +183,33 @@ jobs:
           !openwrt/bin/targets/${{ env.TARGET_ID }}/packages/**
         if-no-files-found: error
 
+    # tag 触发的成功构建：把精简后的产物挂到该 tag 的 Release
+    # （github.com/<repo>/tags 只是 tag 列表、挂不了文件；能挂文件的是 releases/tag/<tag>）
+    # 编译没成功不会走到这里（if 用 success + 上一步的 status 双保险）。
+    - name: Upload build to tag release
+      if: steps.compile.outputs.status == 'success' && github.ref_type == 'tag'
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        set -e
+        tag="${{ github.ref_name }}"
+        prof="${{ inputs.profile }}"
+        asset="openwrt-x86-64-$prof-$tag.tar.gz"
+        # 打包内容跟 upload-artifact 的排除规则一致：
+        # 去掉 *rootfs*、llvm-bpf、*-kernel.bin、targets/<target>/packages/
+        tar -czf "/tmp/$asset" -C openwrt bin \
+          --exclude='*rootfs*' \
+          --exclude='llvm-bpf-*.tar.zst' \
+          --exclude='*-kernel.bin' \
+          --exclude='bin/targets/${{ env.TARGET_ID }}/packages'
+        # Release 不存在就建（body 里的 profile 行用于下面按配置清理）
+        if ! gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+          gh release create "$tag" --repo "$GITHUB_REPOSITORY" \
+            --title "Build x86-64 ($prof) $tag" \
+            --notes "profile: $prof" || true
+        fi
+        gh release upload "$tag" "/tmp/$asset" --repo "$GITHUB_REPOSITORY" --clobber
+
     # 清理旧的 Actions 记录：同一 profile（run 标题里带 "(<profile>)"）只保留
     # 最近 3 个成功 + 5 个失败，其余删除（删 run 会连带删它的 artifact）。
     - name: Cleanup old runs
@@ -237,5 +264,32 @@ jobs:
         for r in doomed:
             subprocess.run(["gh", "api", "-X", "DELETE", f"repos/{repo}/actions/runs/{r['id']}"],
                            capture_output=True, text=True)
-        print(f"profile {profile}: kept {n_ok} success / {n_fail} failed, deleted {len(doomed)}")
+
+        # 同一 profile 的 tag 上传（Release）也只留最近 3 个成功的（按 release created_at 倒序）
+        rel_out = subprocess.run(["gh", "api", "--paginate",
+                                  f"repos/{repo}/releases?per_page=100"],
+                                 capture_output=True, text=True).stdout
+        releases = []
+        idx = 0
+        while idx < len(rel_out):
+            obj, end = json.JSONDecoder().raw_decode(rel_out, idx)
+            idx = end
+            while idx < len(rel_out) and rel_out[idx].isspace():
+                idx += 1
+            pages = obj if isinstance(obj, list) else [obj]
+            releases.extend(pages)
+        mine = [x for x in releases if f"profile: {profile}" in (x.get("body") or "")]
+        mine.sort(key=lambda x: x.get("created_at") or "", reverse=True)
+        for rel in mine[3:]:
+            subprocess.run(["gh", "api", "-X", "DELETE",
+                            f"repos/{repo}/releases/{rel['id']}"],
+                           capture_output=True, text=True)
+            # 连 tag 一起删（这个 tag 只是为了挂构建产物）
+            tag_name = rel.get("tag_name") or ""
+            if tag_name:
+                subprocess.run(["gh", "api", "-X", "DELETE",
+                                f"repos/{repo}/git/refs/tags/{tag_name}"],
+                               capture_output=True, text=True)
+        print(f"profile {profile}: kept {n_ok} success / {n_fail} failed, deleted {len(doomed)} runs; "
+              f"kept {min(len(mine),3)} tag releases, deleted {max(len(mine)-3,0)}")
         PY
