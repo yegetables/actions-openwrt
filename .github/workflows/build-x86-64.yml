@@ -28,7 +28,6 @@ env:
   EXTRA_ARTIFACT_NAME: openwrt-x86-64-extra
   EXTRA_ARTIFACT_GLOBS: |
     openwrt/bin/packages/x86_64/packages/smartdns-*.apk
-    openwrt/bin/packages/x86_64/packages/smartdns-ui-*.apk
     openwrt/bin/packages/x86_64/*/luci-app-smartdns-*.apk
     openwrt/bin/packages/x86_64/*/luci-i18n-smartdns-zh-cn-*.apk
     openwrt/bin/packages/x86_64/*/luci-i18n-easytier-zh-cn-*.apk

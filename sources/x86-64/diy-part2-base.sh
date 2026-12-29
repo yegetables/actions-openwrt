@@ -221,9 +221,9 @@ set_pkg nlbwmon
 # Argon
 set_pkg luci-theme-argon
 
-# SmartDNS + WebUI（=m：只编包不烧进固件；smartdns-ui 带 /usr/lib/smartdns_ui.so）
+# SmartDNS（=m：只编包不烧进固件）
+# smartdns-ui 不选：它 PKG_BUILD_DEPENDS 里要 rust/host → 从源码编 LLVM+rustc（几个小时）
 set_pkg smartdns m
-set_pkg smartdns-ui m
 set_pkg luci-app-smartdns m
 
 # EasyTier（EasyTier/luci-app-easytier feed，diy-part1 里加的 src-git）—— =m：只产 apk 不烧进固件
