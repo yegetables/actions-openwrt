@@ -144,7 +144,11 @@ jobs:
       id: package
       run: |
         cd openwrt
-        make defconfig
+        if ! make defconfig; then
+          echo "::error::make defconfig failed, re-running with V=s to show the real error"
+          make V=s defconfig || true
+          exit 1
+        fi
         make download -j8
         find dl -size -1024c -exec ls -l {} \;
 
