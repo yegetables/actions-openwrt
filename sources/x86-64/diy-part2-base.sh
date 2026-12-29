@@ -237,11 +237,11 @@ set_pkg luci-app-natter2 m
 # NetSpeedTest（sirpdboy/netspeedtest）—— =m；其依赖会被 defconfig 自动带出
 set_pkg luci-app-netspeedtest m
 
-# FakeHTTP / FakeSIP（killadm 的 feed，diy-part1 里加的 src-git）—— =y：编进固件
-set_pkg fakehttp y
-set_pkg luci-app-fakehttp y
-set_pkg fakesip y
-set_pkg luci-app-fakesip y
+# FakeHTTP / FakeSIP（killadm 的 feed，diy-part1 里加的 src-git）—— =m：只产 apk 不烧进固件
+set_pkg fakehttp m
+set_pkg luci-app-fakehttp m
+set_pkg fakesip m
+set_pkg luci-app-fakesip m
 
 # ---------- 处理冲突 ----------
 # 当前没有冲突包需要处理；以后加 nikki 等第三方包有冲突时按参考仓库写法：
