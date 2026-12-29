@@ -116,18 +116,28 @@ clone_pkg https://github.com/anothaDev/luci-theme-vantage.git package/luci-theme
 clone_pkg https://github.com/huladabang/luci-theme-maofan.git package/luci-theme-maofan
 clone_pkg https://github.com/jerrykuku/luci-theme-argon.git package/luci-theme-argon
 
+# smartdns：换成 lwb1978/openwrt-smartdns 的 Makefile（比官方多 smartdns-ui 包 → 配出 WebUI 开关）
+# 官方 feeds 的 smartdns 只有 Package/smartdns，没有 Package/smartdns-ui；
+# luci-app-smartdns 的「Enable Web UI」开关只在 /usr/lib/smartdns_ui.so 存在时才显示。
+# 只编包、不编进固件：.config 里设为 =m（只产 apk，不烧进镜像）
+SMARTDNS_SRC="${SMARTDNS_SRC:-/tmp/openwrt-smartdns-src}"
+if [ ! -d "$SMARTDNS_SRC/.git" ]; then
+	git clone --depth=1 https://github.com/lwb1978/openwrt-smartdns.git "$SMARTDNS_SRC"
+fi
+cp "$SMARTDNS_SRC/Makefile" feeds/packages/net/smartdns/Makefile
+
 # 把要编进固件的包写进 .config（幂等：有就改 y，没有就追加）
 # 本地单独跑 diy-part2 时 .config 可能还没拷进来，先补上
 [ -f .config ] || cp "$FALLBACK_CONFIG" .config
 
 set_pkg() {
-	local pkg="$1"
+	local pkg="$1" val="${2:-y}"
 	if grep -q "^CONFIG_PACKAGE_${pkg}=" .config; then
-		sed -i "s/^CONFIG_PACKAGE_${pkg}=.*/CONFIG_PACKAGE_${pkg}=y/" .config
+		sed -i "s/^CONFIG_PACKAGE_${pkg}=.*/CONFIG_PACKAGE_${pkg}=${val}/" .config
 	elif grep -q "^# CONFIG_PACKAGE_${pkg} is not set" .config; then
-		sed -i "s/^# CONFIG_PACKAGE_${pkg} is not set/CONFIG_PACKAGE_${pkg}=y/" .config
+		sed -i "s/^# CONFIG_PACKAGE_${pkg} is not set/CONFIG_PACKAGE_${pkg}=${val}/" .config
 	else
-		echo "CONFIG_PACKAGE_${pkg}=y" >> .config
+		echo "CONFIG_PACKAGE_${pkg}=${val}" >> .config
 	fi
 }
 
@@ -146,6 +156,10 @@ set_pkg nlbwmon
 
 # Argon
 set_pkg luci-theme-argon
+
+# SmartDNS + WebUI（=m：只编包不烧进固件；smartdns-ui 带 /usr/lib/smartdns_ui.so）
+set_pkg smartdns m
+set_pkg smartdns-ui m
 
 # ---------- 处理冲突 ----------
 # 当前没有冲突包需要处理；以后加 nikki 等第三方包有冲突时按参考仓库写法：
