@@ -224,6 +224,7 @@ set_pkg luci-theme-argon
 # SmartDNS + WebUI（=m：只编包不烧进固件；smartdns-ui 带 /usr/lib/smartdns_ui.so）
 set_pkg smartdns m
 set_pkg smartdns-ui m
+set_pkg luci-app-smartdns m
 
 # EasyTier（EasyTier/luci-app-easytier feed，diy-part1 里加的 src-git）—— =m：只产 apk 不烧进固件
 set_pkg easytier m
