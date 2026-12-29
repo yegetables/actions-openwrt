@@ -158,6 +158,14 @@ clone_pkg https://github.com/anothaDev/luci-theme-vantage.git package/luci-theme
 clone_pkg https://github.com/huladabang/luci-theme-maofan.git package/luci-theme-maofan
 clone_pkg https://github.com/jerrykuku/luci-theme-argon.git package/luci-theme-argon
 
+# natter2 + luci-app-natter2：来自 Hyy2001X/AutoBuild-Packages（该仓库还有别的包、会重名，
+# 所以只取 natter2 两个目录放到 package/natter2/ 下，不整仓库当 feed）
+NATTER2_SRC="${NATTER2_SRC:-/tmp/autobuild-packages-src}"
+[ -d "$NATTER2_SRC/.git" ] || git clone --depth=1 https://github.com/Hyy2001X/AutoBuild-Packages.git "$NATTER2_SRC"
+mkdir -p package/natter2
+cp -a "$NATTER2_SRC/natter2" package/natter2/natter2
+cp -a "$NATTER2_SRC/luci-app-natter2" package/natter2/luci-app-natter2
+
 # smartdns：用 smartdns 官方组织的两个仓库整目录替换 feeds 里的
 #   https://github.com/smartdns/openwrt-smartdns   → feeds/packages/net/smartdns
 #   https://github.com/smartdns/luci-app-smartdns  → feeds/luci/applications/luci-app-smartdns
@@ -212,6 +220,10 @@ set_pkg smartdns-ui m
 set_pkg easytier m
 set_pkg easytier-noweb m
 set_pkg luci-app-easytier m
+
+# Natter2（Hyy2001X/AutoBuild-Packages 的 natter2 + luci-app-natter2）—— =m：只产 apk
+set_pkg natter2 m
+set_pkg luci-app-natter2 m
 
 # FakeHTTP / FakeSIP（killadm 的 feed，diy-part1 里加的 src-git）—— =y：编进固件
 set_pkg fakehttp y
