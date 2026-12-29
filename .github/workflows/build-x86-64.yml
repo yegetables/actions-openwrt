@@ -71,7 +71,9 @@ jobs:
             echo "unknown profile: ${{ inputs.profile }}"; exit 1
             ;;
         esac
-        echo "PROFILE=${{ inputs.profile }}" >> "$GITHUB_ENV"
+        # 不要叫 PROFILE：OpenWrt 的 include/target.mk 有 PROFILE?=$(CONFIG_TARGET_PROFILE)，
+        # 环境变量会覆盖它 → 产物被改成 openwrt-x86-64-kmod-compat.manifest / -rootfs.tar.gz
+        echo "BUILD_PROFILE=${{ inputs.profile }}" >> "$GITHUB_ENV"
         echo "CONFIG_FILE=$CFG" >> "$GITHUB_ENV"
         echo "DIY_P2_SH=$DIY2" >> "$GITHUB_ENV"
         echo "ARTIFACT_NAME=$ART" >> "$GITHUB_ENV"
@@ -117,9 +119,9 @@ jobs:
       uses: actions/cache@v4
       with:
         path: openwrt/dl
-        key: openwrt-dl-${{ env.PROFILE }}-${{ env.CONFIG_HASH }}
+        key: openwrt-dl-${{ env.BUILD_PROFILE }}-${{ env.CONFIG_HASH }}
         restore-keys: |
-          openwrt-dl-${{ env.PROFILE }}-
+          openwrt-dl-${{ env.BUILD_PROFILE }}-
 
     - name: Load custom feeds
       run: |
