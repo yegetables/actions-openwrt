@@ -184,14 +184,10 @@ mkdir -p package/natter2
 cp -a "$NATTER2_SRC/natter2" package/natter2/natter2
 cp -a "$NATTER2_SRC/luci-app-natter2" package/natter2/luci-app-natter2
 
-# netspeedtest：sirpdboy/netspeedtest（含 luci-app-netspeedtest / homebox / ookla-speedtest）
-# 按 README 的写法：整个仓库 clone 到 package/netspeedtest
-NETSPEEDTEST_SRC="${NETSPEEDTEST_SRC:-/tmp/netspeedtest-src}"
-[ -d "$NETSPEEDTEST_SRC/.git" ] || git clone --depth=1 https://github.com/sirpdboy/netspeedtest.git "$NETSPEEDTEST_SRC"
-mkdir -p package/netspeedtest
-cp -a "$NETSPEEDTEST_SRC/luci-app-netspeedtest" package/netspeedtest/luci-app-netspeedtest
-cp -a "$NETSPEEDTEST_SRC/homebox" package/netspeedtest/homebox
-cp -a "$NETSPEEDTEST_SRC/ookla-speedtest" package/netspeedtest/ookla-speedtest
+# netspeedtest：muink/luci-app-netspeedtest（原版，MIT；sirpdboy 的 fork 是 DMCA 侵权版且 ACL 残缺）
+# 单包仓库：直接 clone 到 package/netspeedtest/luci-app-netspeedtest（保留 .git，.prepare.sh 要读 .git/config）
+[ -d package/netspeedtest/luci-app-netspeedtest/.git ] || git clone --depth=1 https://github.com/muink/luci-app-netspeedtest.git package/netspeedtest/luci-app-netspeedtest
+chmod +x package/netspeedtest/luci-app-netspeedtest/.prepare.sh
 
 # smartdns：用 smartdns 官方组织的两个仓库整目录替换 feeds 里的
 #   https://github.com/smartdns/openwrt-smartdns   → feeds/packages/net/smartdns
@@ -263,7 +259,7 @@ set_pkg luci-app-smartdns m
 set_pkg natter2 m
 set_pkg luci-app-natter2 m
 
-# NetSpeedTest（sirpdboy/netspeedtest）—— =y：烧进固件；依赖（homebox/ookla-speedtest/python3-* /jq/iperf3）defconfig 会自动带出 =y
+# NetSpeedTest（muink/luci-app-netspeedtest）—— =y：烧进固件；依赖（iperf3/librespeed-go/ca-certificates/curl）defconfig 会自动带出 =y
 set_pkg luci-app-netspeedtest y
 set_pkg luci-i18n-netspeedtest-zh-cn y
 
