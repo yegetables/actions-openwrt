@@ -187,7 +187,6 @@ cp -a "$NATTER2_SRC/luci-app-natter2" package/natter2/luci-app-natter2
 # netspeedtest：muink/luci-app-netspeedtest（原版，MIT；sirpdboy 的 fork 是 DMCA 侵权版且 ACL 残缺）
 # 单包仓库：直接 clone 到 package/netspeedtest/luci-app-netspeedtest（保留 .git，.prepare.sh 要读 .git/config）
 [ -d package/netspeedtest/luci-app-netspeedtest/.git ] || git clone --depth=1 https://github.com/muink/luci-app-netspeedtest.git package/netspeedtest/luci-app-netspeedtest
-chmod +x package/netspeedtest/luci-app-netspeedtest/.prepare.sh
 
 # smartdns：用 smartdns 官方组织的两个仓库整目录替换 feeds 里的
 #   https://github.com/smartdns/openwrt-smartdns   → feeds/packages/net/smartdns
