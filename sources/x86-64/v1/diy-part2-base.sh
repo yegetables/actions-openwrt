@@ -67,8 +67,7 @@ EOF
 chmod +x package/base-files/files/etc/uci-defaults/98-set-repo-mirror
 
 # 第三方软件源（jihebube / daeuniverse / nikki）：首启把源写进 customfeeds.list，默认全注释掉
-# 用户启用时自己取消注释；jihebube 还需先装公钥（wget 方式见下方 heredoc 注释，内联写入见第 3 节），
-# daeuniverse / nikki 的公钥已预置在镜像里（第 3 节），取消源注释后 apk update 即可
+# 用户启用时自己取消注释；三个源的公钥都已预置在镜像里（第 3 节），取消源注释后 apk update 即可
 cat > package/base-files/files/etc/uci-defaults/98-set-custom-feed <<'EOF'
 #!/bin/sh
 [ -f /etc/apk/repositories.d/customfeeds.list ] || exit 0
@@ -76,8 +75,8 @@ cat > package/base-files/files/etc/uci-defaults/98-set-custom-feed <<'EOF'
 # 第三方 apk 源（jihebube）—— 默认注释；去掉行首 # 即启用（同时需要公钥）
 grep -q 'jihebube' /etc/apk/repositories.d/customfeeds.list || cat >> /etc/apk/repositories.d/customfeeds.list <<'FEED_EOF'
 
-# 第三方 apk 源（jihebube）—— 去掉下面行首的 # 即启用（同时需要 /etc/apk/keys/jihe-feed.pem）
-# wget -q -O /etc/apk/keys/jihe-feed.pem https://jihebube.github.io/openwrt-apk-feed/keys/jihe-feed.pem
+# 第三方 apk 源（jihebube）—— 去掉下面源行行首的 # 即启用，然后 apk update
+# 公钥已内置 /etc/apk/keys/jihe-feed.pem，不用再下载
 # https://jihebube.github.io/openwrt-apk-feed/25.12/x86_64/packages.adb
 FEED_EOF
 
@@ -133,9 +132,8 @@ XnROMwxZsC0iQAr2hHjuXX8qyhf5WaD2Hd897+Gc1/+4W4DMqroNp5w2Dg==
 -----END PUBLIC KEY-----
 KEY_EOF
 
-# jihebube 源公钥：默认不启用，目前只保留注释（wget 下载命令见 2 节 98-set-custom-feed 的注释）
-# 方式一：wget 下载到 /etc/apk/keys/jihe-feed.pem（命令见上面提到的注释行）
-# 方式二：不下载，直接在构建目录内联写入（取消下面各行注释）
+# jihebube 源公钥：预置进镜像 /etc/apk/keys/jihe-feed.pem 
+# 公钥内容取自 https://jihebube.github.io/openwrt-apk-feed/keys/jihe-feed.pem （2026-12-29）
 cat > package/base-files/files/etc/apk/keys/jihe-feed.pem <<'KEY_EOF'
 -----BEGIN PUBLIC KEY-----
 MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEANDGlQCwnk+OkDKuiGOSPkpe3xBi
@@ -212,6 +210,59 @@ rm -rf feeds/packages/net/smartdns feeds/luci/applications/luci-app-smartdns
 cp -a "$SDNS_PKG_DIR" feeds/packages/net/smartdns && rm -rf feeds/packages/net/smartdns/.git
 cp -a "$SDNS_LUCI_DIR" feeds/luci/applications/luci-app-smartdns && rm -rf feeds/luci/applications/luci-app-smartdns/.git
 
+# ookla-speedtest：Ookla SpeedTest-CLI 预编译静态二进制本地包，装到
+# /usr/libexec/netspeedtest/speedtest，供 luci-app-netspeedtest 的 ookla_verify 检测；
+# 每次无条件覆盖写，幂等（缩进必须是 Tab，heredoc 单引号阻止 shell 展开 $(...)）
+mkdir -p package/ookla-speedtest
+cat > package/ookla-speedtest/Makefile <<'EOF'
+#
+# OpenWrt 本地包：Ookla SpeedTest-CLI（预编译静态 x86_64 二进制）
+# 来源 https://install.speedtest.net/app/cli/ （官方 CLI 分发页，EULA 见 https://www.speedtest.net/about/eula）
+#
+include $(TOPDIR)/rules.mk
+
+PKG_NAME:=ookla-speedtest
+PKG_VERSION:=1.3.0
+PKG_RELEASE:=1
+
+PKG_SOURCE:=ookla-speedtest-$(PKG_VERSION)-linux-x86_64.tgz
+PKG_SOURCE_URL:=https://install.speedtest.net/app/cli
+PKG_HASH:=e0ab79b62393c1d8950ac35cbf49385544b7bc515b6d2c354475dbccca055a7d
+
+PKG_LICENSE:=Ookla-EULA
+PKG_LICENSE_FILES:=speedtest.md
+
+include $(INCLUDE_DIR)/package.mk
+
+define Package/ookla-speedtest
+	SECTION:=net
+	CATEGORY:=Network
+	DEPENDS:=@TARGET_x86_64
+	TITLE:=Ookla SpeedTest CLI
+	URL:=https://www.speedtest.net/apps/cli
+endef
+
+define Package/ookla-speedtest/description
+	Ookla SpeedTest-CLI (prebuilt static x86_64 binary), installed to
+	/usr/libexec/netspeedtest/speedtest for luci-app-netspeedtest.
+endef
+
+define Build/Prepare
+	mkdir -p $(PKG_BUILD_DIR)
+	$(TAR) -xzf $(DL_DIR)/$(PKG_SOURCE) -C $(PKG_BUILD_DIR)
+endef
+
+define Build/Compile
+endef
+
+define Package/ookla-speedtest/install
+	$(INSTALL_DIR) $(1)/usr/libexec/netspeedtest
+	$(INSTALL_BIN) $(PKG_BUILD_DIR)/speedtest $(1)/usr/libexec/netspeedtest/speedtest
+endef
+
+$(eval $(call BuildPackage,ookla-speedtest))
+EOF
+
 # bind 修复：给 Makefile 补 PKG_FIXUP:=libtool（上游 openwrt/packages PR 31278，25.12 分支还没合），
 # 让它用 OpenWrt 的 libtool 重新生成 ltmain.sh，避免 relink 时链到宿主 /usr/lib/libssl；详见 docs/踩坑-openwrt-本地构建.md
 BIND_MK=feeds/packages/net/bind/Makefile
@@ -267,6 +318,12 @@ set_pkg luci-i18n-netspeedtest-zh-cn y
 # ttyd（LuCI 终端，首启脚本 98-set-ttyd-nopass 设免密）
 set_pkg luci-app-ttyd y
 set_pkg ttyd y
+
+# kmod-sched：带 sch_fq.ko，配合 /etc/sysctl.conf 的 net.core.default_qdisc=fq（否则 sysctl 写入报 ENOENT）
+set_pkg kmod-sched y
+
+# Ookla CLI 预编译二进制，netspeedtest 的 Ookla 测速检测它
+set_pkg ookla-speedtest y
 
 # FakeHTTP / FakeSIP（killadm 的 feed，diy-part1 里加的 src-git）—— =y：烧进固件
 set_pkg fakehttp y
