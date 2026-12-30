@@ -13,3 +13,5 @@
 *.log
 !docs/*.md
 .DS_Store
+
+/.local-build/
