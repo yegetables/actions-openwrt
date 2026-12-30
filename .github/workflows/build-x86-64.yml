@@ -116,6 +116,15 @@ jobs:
         restore-keys: |
           openwrt-dl-${{ env.BUILD_PROFILE }}-
 
+    # 缓存 ccache（CONFIG_CCACHE=y 后编译时编译器结果缓存到 openwrt/.ccache）
+    - name: Cache ccache
+      uses: actions/cache@v4
+      with:
+        path: openwrt/.ccache
+        key: openwrt-ccache-${{ env.BUILD_PROFILE }}-${{ env.CONFIG_HASH }}
+        restore-keys: |
+          openwrt-ccache-${{ env.BUILD_PROFILE }}-
+
     - name: Load custom feeds
       run: |
         set -e
