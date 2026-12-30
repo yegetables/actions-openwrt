@@ -54,16 +54,17 @@ chmod +x package/base-files/files/etc/uci-defaults/98-set-diag-host
 # distfeeds.list 是构建时生成的（package/base-files/Makefile），diy-part2 时还不存在；
 # 所以用 uci-defaults 首启时 sed 掉默认源域名。
 # 只换 OpenWrt 官方内置源（5 个官方 feed + targets 下的 packages/kmods），
-# 不碰第三方 feed（CONFIG_FEED_xxx 生成的 easytier/fakehttp/fakesip 等），
+# 源地址带 /releases/<版本>/ 路径段，正则按该形式匹配；
+# 不碰第三方 feed（CONFIG_FEED_xxx 生成的 fakehttp/fakesip 等），
 # 腾讯镜像没有那些路径，保持 downloads.openwrt.org 原样。
 # （kmods 源行由 CONFIG_BUILDBOT=y 在构建时自动写入 distfeeds.list，不用这里再补）
 cat > package/base-files/files/etc/uci-defaults/98-set-repo-mirror <<'EOF'
 #!/bin/sh
 [ -f /etc/apk/repositories.d/distfeeds.list ] || exit 0
-# 只替换官方内置源，第三方 feed 保持原样
+# 只替换官方内置源（带 /releases/<版本>/ 路径），第三方 feed 保持原样
 sed -i.bak -E \
-	-e 's,^https://downloads\.openwrt\.org/packages/x86_64/(base|packages|luci|routing|telephony|video)/packages\.adb$,https://mirrors.tencent.com/openwrt/packages/x86_64/\1/packages.adb,' \
-	-e 's,^https://downloads\.openwrt\.org/targets/,https://mirrors.tencent.com/openwrt/targets/,' \
+	-e 's,^https://downloads\.openwrt\.org(/releases/[0-9][^/]*)/(packages/x86_64/(base|packages|luci|routing|telephony|video)/packages\.adb)$,https://mirrors.tencent.com/openwrt\1/\2,' \
+	-e 's,^https://downloads\.openwrt\.org(/releases/[0-9][^/]*/targets/),https://mirrors.tencent.com/openwrt\1,' \
 	/etc/apk/repositories.d/distfeeds.list
 exit 0
 EOF
@@ -84,15 +85,14 @@ grep -q 'jihebube' /etc/apk/repositories.d/customfeeds.list || cat >> /etc/apk/r
 # https://jihebube.github.io/openwrt-apk-feed/25.12/x86_64/packages.adb
 FEED_EOF
 
-# daeuniverse apk 源（dae / honk）—— 默认注释；@daeuniverse 标签 = 指定从本软件源装包
-# 不带标签时 apk 优先用系统软件包（同名包）
+# daeuniverse apk 源（dae / honk）—— 默认注释；普通源（不带 @tag），取消注释后 apk update 即可
 grep -q 'daeuniverse' /etc/apk/repositories.d/customfeeds.list || cat >> /etc/apk/repositories.d/customfeeds.list <<'FEED_EOF'
 
 # daeuniverse apk 源（dae / honk）—— 去掉下面源行行首的 # 即启用，然后 apk update
 # 公钥已内置 /etc/apk/keys/daeuniverse.pem，不用再下载
-# 用法：apk add dae@daeuniverse luci-app-dae@daeuniverse
-# @daeuniverse https://openwrt.daeuniverse.org/25.12/packages/x86_64/packages.adb
-# @daeuniverse https://openwrt.daeuniverse.org/25.12/kmods/25.12.7/x86/64/packages.adb
+# 用法：apk add dae luci-app-dae
+# https://openwrt.daeuniverse.org/25.12/packages/x86_64/packages.adb
+# https://openwrt.daeuniverse.org/25.12/kmods/25.12.7/x86/64/packages.adb
 FEED_EOF
 
 # nikki apk 源（nikkinikki-org/OpenWrt-nikki）—— 默认注释；源地址按 DISTRIB_RELEASE 分支
@@ -108,6 +108,22 @@ FEED_EOF
 exit 0
 EOF
 chmod +x package/base-files/files/etc/uci-defaults/98-set-custom-feed
+
+# ttyd 免密登录（-f root）：首启把 /etc/config/ttyd 的 /bin/login 改成 /bin/login -f root
+cat > package/base-files/files/etc/uci-defaults/98-set-ttyd-nopass <<'EOF'
+#!/bin/sh
+[ -x /usr/bin/ttyd ] && sed -i "s|\(option command '/bin/login\)'|\1 -f root'|" /etc/config/ttyd
+exit 0
+EOF
+chmod +x package/base-files/files/etc/uci-defaults/98-set-ttyd-nopass
+
+# BBR 配套：默认 qdisc 设 fq（kmod-tcp-bbr 自带 /etc/sysctl.d/12-tcp-bbr.conf 设 tcp_congestion_control=bbr）
+# 放进 /etc/sysctl.conf（OpenWrt 注释说要用户自定义放这里，/etc/sysctl.d 不随 sysupgrade 备份）
+grep -q '^net.core.default_qdisc=fq' package/base-files/files/etc/sysctl.conf || cat >> package/base-files/files/etc/sysctl.conf <<'EOF'
+
+# BBR 配套 qdisc
+net.core.default_qdisc=fq
+EOF
 
 # daeuniverse 源公钥：预置进镜像 /etc/apk/keys/daeuniverse.pem（这样用户取消注释源就能直接用）
 # 公钥内容取自 https://openwrt.daeuniverse.org/public-key.pem（2026-12-29）
@@ -142,10 +158,6 @@ cat >> "$RC.new" <<'RCEOF'
 #
 # [apk] 跳过签名校验（第三方源用）—— 去掉下一行行首的 # 即开启
 # [ -f /lib/apk/config ] && cp /lib/apk/config /etc/apk/config; grep -q '^allow-untrusted' /etc/apk/config 2>/dev/null || echo allow-untrusted >> /etc/apk/config
-#
-# [ttyd] 免密登录（-f root，仅装了 ttyd 才生效）—— 去掉下一行行首的 # 即开启
-# [ -x /usr/bin/ttyd ] && sed -i "s|\(option command '/bin/login\)'|\1 -f root'|" /etc/config/ttyd
-#
 # >>> 自定义结束
 RCEOF
 
@@ -247,23 +259,23 @@ set_pkg luci-theme-argon
 set_pkg smartdns m
 set_pkg luci-app-smartdns m
 
-# EasyTier（EasyTier/luci-app-easytier feed，diy-part1 里加的 src-git）—— =m：只产 apk 不烧进固件
-set_pkg easytier m
-set_pkg easytier-noweb m
-set_pkg luci-app-easytier m
-
 # Natter2（Hyy2001X/AutoBuild-Packages 的 natter2 + luci-app-natter2）—— =m：只产 apk
 set_pkg natter2 m
 set_pkg luci-app-natter2 m
 
-# NetSpeedTest（sirpdboy/netspeedtest）—— =m；其依赖会被 defconfig 自动带出
-set_pkg luci-app-netspeedtest m
+# NetSpeedTest（sirpdboy/netspeedtest）—— =y：烧进固件；依赖（homebox/ookla-speedtest/python3-* /jq/iperf3）defconfig 会自动带出 =y
+set_pkg luci-app-netspeedtest y
+set_pkg luci-i18n-netspeedtest-zh-cn y
 
-# FakeHTTP / FakeSIP（killadm 的 feed，diy-part1 里加的 src-git）—— =m：只产 apk 不烧进固件
-set_pkg fakehttp m
-set_pkg luci-app-fakehttp m
-set_pkg fakesip m
-set_pkg luci-app-fakesip m
+# ttyd（LuCI 终端，首启脚本 98-set-ttyd-nopass 设免密）
+set_pkg luci-app-ttyd y
+set_pkg ttyd y
+
+# FakeHTTP / FakeSIP（killadm 的 feed，diy-part1 里加的 src-git）—— =y：烧进固件
+set_pkg fakehttp y
+set_pkg luci-app-fakehttp y
+set_pkg fakesip y
+set_pkg luci-app-fakesip y
 
 # ---------- 处理冲突 ----------
 # 当前没有冲突包需要处理；以后加 nikki 等第三方包有冲突时按参考仓库写法：

@@ -69,7 +69,8 @@ grep '=[ym]' $(LINUX_DIR)/.config.set | LC_ALL=C sort | md5sum > $(LINUX_DIR)/.v
 - 默认主题：`maofan`（附带 vantage / argon 两个主题包）
 - LuCI 诊断目标：`taobao.com`（仅首次启动写一次）
 - 软件源镜像：首次启动把 `distfeeds.list` 的 `downloads.openwrt.org` 换成 `mirrors.tencent.com/openwrt`
-- `rc.local` 里预置了两段**注释掉**的开关（`allow-untrusted` 跳过 apk 签名校验、ttyd 免密登录），需要时去掉行首 `#`
+- `rc.local` 里预置了一段**注释掉**的开关（`allow-untrusted` 跳过 apk 签名校验），需要时去掉行首 `#`
+- ttyd（LuCI 终端）默认编进固件，免密登录（`/bin/login -f root`）由首启脚本 `98-set-ttyd-nopass` 自动配置
 - 中文语言包（`luci-i18n-*` 全部）
 
 ### GitHub Actions 构建
