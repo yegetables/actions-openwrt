@@ -1,0 +1,80 @@
+#!/bin/sh
+
+# 写公钥：add_key <文件名> <sha256>（PEM 内容从 stdin 传入）；已存在则跳过，写入前 sha256 校验
+add_key() {
+	key="$1"
+	sum="$2"
+	[ -f "/etc/apk/keys/$key" ] && return 0
+	tmp=$(mktemp)
+	cat > "$tmp"
+	if echo "$sum  $tmp" | sha256sum -c -; then
+		mkdir -p /etc/apk/keys
+		cp "$tmp" "/etc/apk/keys/$key"
+	else
+		echo "$key: 公钥 sha256 校验失败，跳过写入 /etc/apk/keys/$key"
+	fi
+	rm -f "$tmp"
+}
+
+add_key daeuniverse.pem 5aae30568b7e08f86ea3e72a19fa281d835ba4eff8ab38849abcd2b0884c6cd5 <<'PEM_EOF'
+-----BEGIN PUBLIC KEY-----
+MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAERf20tmNBwLDuBwz+xqRCdbC2ZaRb
+NFtMWyDs1/vKUNWxLZ0gfHU0jxR9TV8vs6dGFXaoMeOBxD4S5ZYCYpMicQ==
+-----END PUBLIC KEY-----
+PEM_EOF
+
+add_key nikki.pem 4f34c7a7a6fba155dd7798e6e0ba4bdef3eb6b5d8de0233fc3e96c5bea01b69e <<'PEM_EOF'
+-----BEGIN PUBLIC KEY-----
+MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAETOwt83tzTFqyvjwimjuuvslR40t6
+XnROMwxZsC0iQAr2hHjuXX8qyhf5WaD2Hd897+Gc1/+4W4DMqroNp5w2Dg==
+-----END PUBLIC KEY-----
+PEM_EOF
+
+add_key jihe-feed.pem 6056cc27c9ab30947bab08e224b6e458b114b7a1c477f8bb892f1d4e6c504bc7 <<'PEM_EOF'
+-----BEGIN PUBLIC KEY-----
+MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEANDGlQCwnk+OkDKuiGOSPkpe3xBi
+6fumUqb10n2gBchiGQft2bQAHQhBdi0BkpYAxS2l1kADvn73MO53rDWxig==
+-----END PUBLIC KEY-----
+PEM_EOF
+
+add_key vantage-signing.pem c8a6c83eeb49ca2407932fb5e95785776128cef87db75ebaea0fe4171eee2157 <<'PEM_EOF'
+-----BEGIN PUBLIC KEY-----
+MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEhaYxoR96zkmtacI4rr3gU6L9GWdQ
+TjRuSwRFMbZpw7dPEJ7WbjFjX5hV9AcCCt6ElU5UkQ5rmN1UayprNv3vQA==
+-----END PUBLIC KEY-----
+PEM_EOF
+
+[ -f /etc/apk/repositories.d/customfeeds.list ] || exit 0
+
+# 写自定义源：add_feed <判重标记>（内容从 stdin 传入）；已存在则跳过
+add_feed() {
+	mark="$1"
+	grep -q "$mark" /etc/apk/repositories.d/customfeeds.list && return 0
+	cat >> /etc/apk/repositories.d/customfeeds.list
+}
+
+add_feed jihebube <<'FEED_EOF'
+
+# jihebube（第三方 apk 源）—— 取消下行 # 即启用（公钥 jihe-feed.pem）
+# https://jihebube.github.io/openwrt-apk-feed/25.12/x86_64/packages.adb
+FEED_EOF
+
+add_feed daeuniverse <<'FEED_EOF'
+
+# daeuniverse（dae/honk）—— 取消下行 # 即启用（公钥 daeuniverse.pem）
+# https://openwrt.daeuniverse.org/25.12/packages/x86_64/packages.adb
+# https://openwrt.daeuniverse.org/25.12/kmods/25.12.7/x86/64/packages.adb
+FEED_EOF
+
+add_feed nikkinikki <<'FEED_EOF'
+
+# nikki（nikkinikki-org/OpenWrt-nikki）—— 取消下行 # 即启用（公钥 nikki.pem）
+# https://nikkinikki.pages.dev/openwrt-25.12/x86_64/nikki/packages.adb
+FEED_EOF
+
+add_feed anothadev <<'FEED_EOF'
+
+# vantage 主题（luci-theme-vantage）—— 取消下行 # 即启用（公钥 vantage-signing.pem）
+# https://anothadev.github.io/luci-theme-vantage/25.12/packages.adb
+FEED_EOF
+exit 0

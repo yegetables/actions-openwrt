@@ -1,0 +1,8 @@
+#!/bin/sh
+[ -f /etc/apk/repositories.d/distfeeds.list ] || exit 0
+# 只替换官方内置源（带 /releases/<版本>/ 路径），第三方 feed 保持原样
+sed -i.bak -E \
+	-e 's,^https://downloads\.openwrt\.org(/releases/[0-9][^/]*)/(packages/x86_64/(base|packages|luci|routing|telephony|video)/packages\.adb)$,https://mirrors.tencent.com/openwrt\1/\2,' \
+	-e 's,^https://downloads\.openwrt\.org(/releases/[0-9][^/]*/targets/),https://mirrors.tencent.com/openwrt\1,' \
+	/etc/apk/repositories.d/distfeeds.list
+exit 0

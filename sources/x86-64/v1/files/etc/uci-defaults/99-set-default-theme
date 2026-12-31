@@ -1,0 +1,7 @@
+#!/bin/sh
+# 默认主题（99 晚于主题自带 30_*，覆盖它；换默认主题改这个值）
+if [ -d "/www/luci-static/maofan" ]; then
+	uci set luci.main.mediaurlbase="/luci-static/maofan"
+	uci commit luci
+fi
+exit 0

@@ -1,0 +1,9 @@
+#!/bin/sh
+uci -q batch <<-UCI_EOF
+	set luci.diag=internal
+	set luci.diag.dns='taobao.com'
+	set luci.diag.ping='taobao.com'
+	set luci.diag.route='taobao.com'
+	commit luci
+UCI_EOF
+exit 0

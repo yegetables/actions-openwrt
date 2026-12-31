@@ -1,0 +1,9 @@
+# Put your custom commands here that should be executed once
+# the system init finished. By default this file does nothing.
+
+# >>> 自定义开始（diy-part2.sh 写入，重复跑会覆盖本块）
+#
+# [apk] 跳过签名校验（第三方源用）—— 去掉下一行行首的 # 即开启
+# [ -f /lib/apk/config ] && cp /lib/apk/config /etc/apk/config; grep -q '^allow-untrusted' /etc/apk/config 2>/dev/null || echo allow-untrusted >> /etc/apk/config
+# >>> 自定义结束
+exit 0
