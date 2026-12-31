@@ -15,3 +15,6 @@
 .DS_Store
 
 /.local-build/
+
+# 私有笔记（不公开）
+/docs/private/
