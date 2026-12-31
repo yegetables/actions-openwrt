@@ -6,4 +6,8 @@
 # [apk] 跳过签名校验（第三方源用）—— 去掉下一行行首的 # 即开启
 # [ -f /lib/apk/config ] && cp /lib/apk/config /etc/apk/config; grep -q '^allow-untrusted' /etc/apk/config 2>/dev/null || echo allow-untrusted >> /etc/apk/config
 # >>> 自定义结束
+
+# BBR 配套：重建 eth0 的 root mq，让每条队列的子 qdisc 用 default_qdisc=fq（需 tc-tiny）
+[ -x /sbin/tc ] && tc qdisc replace dev eth0 root mq 2>/dev/null
+
 exit 0
